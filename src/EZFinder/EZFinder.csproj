@@ -8,8 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>EZFinder</AssemblyName>
     <RootNamespace>EZFinder</RootNamespace>
-    <Version>1.0.0</Version>
-    <InformationalVersion>1.0.0</InformationalVersion>
+    <Version>1.0.1</Version>
+    <InformationalVersion>1.0.1</InformationalVersion>
     <Product>TH3D EZFinder</Product>
     <Company>TH3D Studio LLC</Company>
     <Copyright>Copyright (C) 2026 TH3D Studio LLC</Copyright>

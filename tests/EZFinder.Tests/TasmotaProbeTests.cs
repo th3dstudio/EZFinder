@@ -10,7 +10,7 @@ public sealed class TasmotaProbeTests
     public void ParsesV30_EzPlugPlus()
     {
         var status = """
-            {"Status":{"Module":1,"FriendlyName":["Garage Plug"],"Topic":"EZPlug_123456"},
+            {"Status":{"Module":1,"FriendlyName":["Garage Plug"],"Topic":"EZPlug_123456","PowerOnState":1},
              "StatusNET":{"Hostname":"EZPlug-1234","Mac":"AA:BB:CC:DD:EE:FF"},
              "StatusFWR":{"Version":"11.1.0(EZHome)","Hardware":"ESP8266EX"},
              "StatusMEM":{"ProgramSize":560,"Free":440},
@@ -26,6 +26,9 @@ public sealed class TasmotaProbeTests
         Assert.True(dev.IsSelected);
         Assert.Equal("ESP8266", dev.ChipFamily);
         Assert.Equal(560, dev.ProgramSizeKb);
+        Assert.Equal(1, dev.PowerOnState);
+        Assert.Equal("ON (1)", dev.PowerOnStateBadge);
+        Assert.Equal("Power-On: ON (1)", dev.PowerOnStateDisplay);
         Assert.DoesNotContain(dev.AvailableTargets, t => t.Target == EzHomeTarget.EZPlugV2);
     }
 
@@ -33,7 +36,7 @@ public sealed class TasmotaProbeTests
     public void ParsesV30_EzBulb()
     {
         var status = """
-            {"Status":{"Module":2,"FriendlyName":["Desk Bulb"],"Topic":"EZBulb_AABBCC"},
+            {"Status":{"Module":2,"FriendlyName":["Desk Bulb"],"Topic":"EZBulb_AABBCC","PowerOnState":3},
              "StatusFWR":{"Version":"11.1.0(tasmota)","Hardware":"ESP8285"}}
             """;
         var module = """{"Module":{"2":"EZBulb V1"}}""";
@@ -43,13 +46,16 @@ public sealed class TasmotaProbeTests
         Assert.Equal(DeviceCategory.EzHome, dev.Category);
         Assert.Equal(EzHomeTarget.EZBulb, dev.AutoDetectedTarget);
         Assert.Equal("ESP8285", dev.ChipFamily);
+        Assert.Equal(3, dev.PowerOnState);
+        Assert.Equal("Last (3)", dev.PowerOnStateBadge);
+        Assert.Equal("Power-On: Last Saved (3)", dev.PowerOnStateDisplay);
     }
 
     [Fact]
     public void ParsesV41_EzPlugV2_Esp32C3_LocksToV2Only()
     {
         var status = """
-            {"Status":{"Module":0,"FriendlyName":["Printer Plug V2"],"Topic":"EZPlugV2_112233"},
+            {"Status":{"Module":0,"FriendlyName":["Printer Plug V2"],"Topic":"EZPlugV2_112233","PowerOnState":0},
              "StatusFWR":{"Version":"13.2.0(tasmota32c3)","Hardware":"ESP32-C3 rev v0.4"}}
             """;
         var module = """{"Module":{"0":"EZPLUG_V2"}}""";
@@ -60,6 +66,9 @@ public sealed class TasmotaProbeTests
         Assert.Equal("EZPlug V2", dev.DetectedModel);
         Assert.Equal(EzHomeTarget.EZPlugV2, dev.AutoDetectedTarget);
         Assert.Equal("ESP32-C3", dev.ChipFamily);
+        Assert.Equal(0, dev.PowerOnState);
+        Assert.Equal("OFF (0)", dev.PowerOnStateBadge);
+        Assert.Equal("Power-On: OFF (0)", dev.PowerOnStateDisplay);
         Assert.Contains(dev.AvailableTargets, t => t.Target == EzHomeTarget.EZPlugV2);
         Assert.DoesNotContain(dev.AvailableTargets, t => t.Target == EzHomeTarget.EZPlugPlus);
     }

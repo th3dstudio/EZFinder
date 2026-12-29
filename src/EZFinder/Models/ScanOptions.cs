@@ -17,6 +17,7 @@ public sealed record SubnetInterfaceInfo(string Label, string Cidr, string Local
 public sealed class FlashOptions
 {
     public bool ApplyWifiTuning { get; set; } = true;
+    public PowerOnStateMode PostFlashPowerOnState { get; set; } = PowerOnStateMode.KeepCurrent;
     public int MaxConcurrency { get; set; } = 4;
     public string WebPassword { get; set; } = string.Empty;
     public string BackupDirectory { get; set; } = string.Empty;

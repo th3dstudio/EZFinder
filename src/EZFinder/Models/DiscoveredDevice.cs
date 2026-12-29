@@ -16,6 +16,7 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
     private bool _isUpToDate;
     private string _firmwareVersion = string.Empty;
     private string _ezHomeVersion = string.Empty;
+    private int? _powerOnState;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -45,6 +46,10 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
     public bool NeedsAuth { get; init; }
     public bool IsMinimal { get; init; }
     public bool CanFlash => Category is DeviceCategory.EzHome or DeviceCategory.OtherTasmota && !NeedsAuth && IsKnownArchitecture;
+    public bool CanConfigurePowerOn => Category is DeviceCategory.EzHome or DeviceCategory.OtherTasmota && !NeedsAuth && !IsMinimal;
+    public bool IsPlugModel =>
+        AutoDetectedTarget is EzHomeTarget.EZPlug or EzHomeTarget.EZPlugPlus or EzHomeTarget.EZPlugV2 ||
+        (Category == DeviceCategory.EzHome && AutoDetectedTarget != EzHomeTarget.EZBulb);
     public bool CanSsh => Category is DeviceCategory.OctoPrint or DeviceCategory.Klipper;
 
     public bool IsKnownArchitecture
@@ -210,6 +215,28 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
             }
         }
     }
+
+    public int? PowerOnState
+    {
+        get => _powerOnState;
+        set
+        {
+            if (_powerOnState != value)
+            {
+                _powerOnState = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasPowerOnState));
+                OnPropertyChanged(nameof(PowerOnStateBadge));
+                OnPropertyChanged(nameof(PowerOnStateDisplay));
+                OnPropertyChanged(nameof(PowerOnStateCategory));
+            }
+        }
+    }
+
+    public bool HasPowerOnState => PowerOnState.HasValue;
+    public string PowerOnStateBadge => PowerOnStateHelper.FormatBadgeText(PowerOnState);
+    public string PowerOnStateDisplay => PowerOnStateHelper.FormatShortLabel(PowerOnState);
+    public string PowerOnStateCategory => PowerOnStateHelper.FormatCategory(PowerOnState);
 
     public void ApplyTargetReleaseVersion(string? releaseVersion)
     {

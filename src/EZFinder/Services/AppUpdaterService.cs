@@ -14,7 +14,7 @@ public sealed record AppUpdateInfo(
 
 public sealed class AppUpdaterService
 {
-    public const string CurrentVersion = "1.0.0";
+    public const string CurrentVersion = "1.0.1";
     public const string LatestReleaseApiUrl = "https://api.github.com/repos/th3dstudio/EZFinder/releases/latest";
     public const string ExpectedAssetName = "EZFinder.exe";
 

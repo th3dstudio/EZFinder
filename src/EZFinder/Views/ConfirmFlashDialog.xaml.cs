@@ -39,9 +39,10 @@ public partial class ConfirmFlashDialog : Window
 
         int overridden = rows.Count(r => r.IsManuallyOverridden);
         string wifiNote = options.ApplyWifiTuning ? "Yes (WifiPower 200, No-Sleep, ARP 30s, AP scan)" : "No";
+        string powerOnNote = PowerOnStateHelper.FormatTargetName(options.PostFlashPowerOnState);
         SummaryText.Text =
             $"Devices: {rows.Count}  |  Source: {release.SummaryLabel}  |  Concurrency: {options.MaxConcurrency}  |  " +
-            $"Wi-Fi Tuning: {wifiNote}\nPre-flash config backups (.dmp) will be saved to: {options.BackupDirectory}";
+            $"Wi-Fi Tuning: {wifiNote}  |  Power-On State: {powerOnNote}\nPre-flash config backups (.dmp) will be saved to: {options.BackupDirectory}";
 
         WarningCountText.Text = overridden > 0
             ? $"Note: {overridden} device(s) have a manually changed firmware target (highlighted above)."

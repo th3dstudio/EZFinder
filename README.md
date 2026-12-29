@@ -28,7 +28,8 @@
 - **Live firmware fetching:** Pulls official **[TH3D EZHome](https://github.com/th3dstudio/EZHome)** firmware directly from GitHub Releases (**Stable** or **Beta (Testing)**), or load binaries from a local folder.
 - **Smart up-to-date detection:** Reads each EZHome device's version and leaves devices already running the selected release unchecked by default (manual re-flash still available).
 - **Automatic self-update:** Checks `th3dstudio/EZFinder` GitHub Releases on startup and updates `EZFinder.exe` in place with one click (**Update & Restart**), verifying the executable header and size before replacing it.
-- **Bulk flashing with pacing:** Update 1 to 4 EZHome devices at a time (default 2) with live per-device progress bars, phase labels, overall batch progress, a graceful **Cancel Remaining** button, and an activity log.
+- **Bulk flashing with pacing:** Update 1 to 8 EZHome devices at a time (default 4) with live per-device progress bars, phase labels, overall batch progress, a graceful **Cancel Remaining** button, and an activity log.
+- **Bulk Power-On State control:** View each plug/bulb's current `PowerOnState` directly in the scan table and switch devices in bulk between **OFF after power outage (`0`)**, **Last Saved State (`3`)**, and **ON after power outage (`1`)** instantly over HTTP with no reboot required, plus an optional post-flash setting in **Advanced**.
 - **Optional 5.0 Wi-Fi tuning:** Applies TH3D's rock-solid Wi-Fi settings (`WifiPower 200`, `SetOption127 1`, `SetOption41 30`, `SetOption56 1`, `SetOption57 1`) after flashing without wiping your user configuration.
 
 ---

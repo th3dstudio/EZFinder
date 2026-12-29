@@ -104,6 +104,7 @@ public sealed class TasmotaEzHomeProbe : IDeviceProbe
             string friendlyName = ipAddress;
             string topic = string.Empty;
             int moduleId = -1;
+            int? powerOnState = null;
 
             if (hasStatus && statusEl.ValueKind == JsonValueKind.Object)
             {
@@ -120,6 +121,9 @@ public sealed class TasmotaEzHomeProbe : IDeviceProbe
 
                 if (TryGetPropertyCI(statusEl, "Module", out var modEl) && modEl.ValueKind == JsonValueKind.Number)
                     modEl.TryGetInt32(out moduleId);
+
+                if (TryGetIntCI(statusEl, "PowerOnState", out var pos))
+                    powerOnState = pos;
             }
 
             string version = string.Empty;
@@ -183,6 +187,7 @@ public sealed class TasmotaEzHomeProbe : IDeviceProbe
                 RssiDbm = signal,
                 FreeSpaceKb = freeSpaceKb,
                 ProgramSizeKb = programSizeKb,
+                PowerOnState = powerOnState,
                 IsMinimal = isMinimal,
                 AutoDetectedTarget = autoTarget,
                 SelectedTarget = autoTarget,

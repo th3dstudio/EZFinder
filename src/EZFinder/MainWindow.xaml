@@ -50,7 +50,7 @@
                                 <TextBlock Text="TH3D " FontSize="20" FontWeight="ExtraBold" Foreground="{StaticResource CyanBrush}"/>
                                 <TextBlock Text="EZFINDER" FontSize="20" FontWeight="ExtraBold" Foreground="{StaticResource TextPrimaryBrush}"/>
                                 <Border Margin="10,0,0,0" Padding="8,2" CornerRadius="10" Background="{StaticResource OrangePillBrush}" BorderBrush="{StaticResource OrangeBrush}" BorderThickness="1" VerticalAlignment="Center">
-                                    <TextBlock Text="V1.0.0" FontSize="11" FontWeight="Bold" Foreground="{StaticResource OrangeSoftBrush}"/>
+                                    <TextBlock Text="V1.0.1" FontSize="11" FontWeight="Bold" Foreground="{StaticResource OrangeSoftBrush}"/>
                                 </Border>
                             </StackPanel>
                             <TextBlock Text="Find &amp; update TH3D EZHome plugs/bulbs, OctoPrint (EZPi), and Klipper printers" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
@@ -114,8 +114,11 @@
                     <ToggleButton x:Name="FilterKlipperButton" Content="Klipper (0)" Style="{StaticResource FilterPillButton}" Click="FilterButton_Click"/>
                 </StackPanel>
 
-                <!-- Right: Settings Toggle + Update CTA -->
+                <!-- Right: Settings Toggle + Power-On + Update CTA -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="PowerOnStateButton" Content="Power-On State" Style="{StaticResource DarkButton}" Padding="12,7" Margin="0,0,8,0"
+                            ToolTip="Bulk configure PowerOnState (OFF / Last Saved / ON after power outage) without reflashing"
+                            Click="PowerOnStateButton_Click"/>
                     <ToggleButton x:Name="AdvancedToggleButton" Content="Advanced" Style="{StaticResource FilterPillButton}" Margin="0,0,8,0" Click="AdvancedToggleButton_Click"/>
                     <Button x:Name="CancelFlashButton" Content="Cancel Remaining" Style="{StaticResource DangerButton}" Padding="12,7" Margin="0,0,8,0" Visibility="Collapsed" Click="CancelFlashButton_Click"/>
                     <Button x:Name="FlashSelectedButton" Content="Update Selected (0)" Style="{StaticResource OrangeButton}" Padding="16,7" Click="FlashSelectedButton_Click"/>
@@ -160,6 +163,16 @@
                 </StackPanel>
 
                 <StackPanel Margin="0,4,18,4">
+                    <TextBlock Text="POST-FLASH POWER-ON" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="PostFlashPowerOnComboBox" Width="170" ToolTip="Optionally set PowerOnState after firmware updates complete">
+                        <ComboBoxItem Content="Keep Current" Tag="Keep" IsSelected="True"/>
+                        <ComboBoxItem Content="OFF after outage (0)" Tag="Off"/>
+                        <ComboBoxItem Content="Last Saved State (3)" Tag="LastSaved"/>
+                        <ComboBoxItem Content="ON after outage (1)" Tag="On"/>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Margin="0,4,18,4">
                     <TextBlock Text="TASMOTA WEB PASSWORD" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
                     <PasswordBox x:Name="WebPasswordBox" Width="135" ToolTip="Optional Tasmota web admin password (username: admin)"/>
                 </StackPanel>
@@ -196,7 +209,7 @@
                     </DataGridTemplateColumn>
 
                     <!-- Device Name + IP/Host stacked -->
-                    <DataGridTemplateColumn Header="DEVICE" Width="210">
+                    <DataGridTemplateColumn Header="DEVICE" Width="195">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel VerticalAlignment="Center">
@@ -208,7 +221,7 @@
                     </DataGridTemplateColumn>
 
                     <!-- Type Pill + Model + Chip stacked -->
-                    <DataGridTemplateColumn Header="PRODUCT" Width="190">
+                    <DataGridTemplateColumn Header="PRODUCT" Width="175">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel VerticalAlignment="Center">
@@ -245,7 +258,7 @@
                     </DataGridTemplateColumn>
 
                     <!-- Current Firmware + Signal/State stacked -->
-                    <DataGridTemplateColumn Header="CURRENT FIRMWARE" Width="195">
+                    <DataGridTemplateColumn Header="CURRENT FIRMWARE" Width="180">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel VerticalAlignment="Center">
@@ -256,8 +269,58 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
+                    <!-- Current Power-On State badge -->
+                    <DataGridTemplateColumn Header="POWER-ON" Width="96">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border CornerRadius="8" Padding="7,2" BorderThickness="1" HorizontalAlignment="Left"
+                                        ToolTip="{Binding PowerOnStateDisplay}"
+                                        Visibility="{Binding HasPowerOnState, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{StaticResource ControlBrush}"/>
+                                            <Setter Property="BorderBrush" Value="{StaticResource BorderBrushDark}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding PowerOnStateCategory}" Value="Off">
+                                                    <Setter Property="Background" Value="#14291c"/>
+                                                    <Setter Property="BorderBrush" Value="{StaticResource GreenBrush}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding PowerOnStateCategory}" Value="On">
+                                                    <Setter Property="Background" Value="{StaticResource OrangePillBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{StaticResource OrangeBrush}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding PowerOnStateCategory}" Value="Last">
+                                                    <Setter Property="Background" Value="{StaticResource TealPillBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{StaticResource TealBrush}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding PowerOnStateBadge}" FontSize="10.5" FontWeight="Bold">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource TextBodyBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding PowerOnStateCategory}" Value="Off">
+                                                        <Setter Property="Foreground" Value="{StaticResource GreenBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding PowerOnStateCategory}" Value="On">
+                                                        <Setter Property="Foreground" Value="{StaticResource OrangeSoftBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding PowerOnStateCategory}" Value="Last">
+                                                        <Setter Property="Foreground" Value="{StaticResource CyanBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
                     <!-- Short, non-clipped Target Firmware ComboBox -->
-                    <DataGridTemplateColumn Header="UPDATE TO" Width="135">
+                    <DataGridTemplateColumn Header="UPDATE TO" Width="125">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ComboBox ItemsSource="{Binding AvailableTargets}"
@@ -319,7 +382,7 @@
                     </DataGridTemplateColumn>
 
                     <!-- Quick Actions -->
-                    <DataGridTemplateColumn Header="ACTIONS" Width="175">
+                    <DataGridTemplateColumn Header="ACTIONS" Width="165">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">

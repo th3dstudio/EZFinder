@@ -44,7 +44,7 @@ public partial class MainWindow : Window
 
         LoadLocalSubnets();
         Directory.CreateDirectory(TasmotaFlasherService.GetDefaultBackupDirectory());
-        Log($"TH3D EZFinder V1.0.0 ready. Backups folder: {TasmotaFlasherService.GetDefaultBackupDirectory()}");
+        Log($"TH3D EZFinder V1.0.1 ready. Backups folder: {TasmotaFlasherService.GetDefaultBackupDirectory()}");
 
         _initializing = false;
         Loaded += async (_, _) =>
@@ -292,6 +292,7 @@ public partial class MainWindow : Window
         var options = new FlashOptions
         {
             ApplyWifiTuning = WifiTuningCheck.IsChecked == true,
+            PostFlashPowerOnState = GetSelectedPostFlashPowerOnState(),
             MaxConcurrency = concurrency,
             WebPassword = WebPasswordBox.Password,
             BackupDirectory = TasmotaFlasherService.GetDefaultBackupDirectory()
@@ -308,6 +309,7 @@ public partial class MainWindow : Window
         _isFlashingBatch = true;
         ScanButton.IsEnabled = false;
         FlashSelectedButton.IsEnabled = false;
+        PowerOnStateButton.IsEnabled = false;
         ChannelComboBox.IsEnabled = false;
         ConcurrencyComboBox.IsEnabled = false;
         CancelFlashButton.Content = "Cancel Remaining";
@@ -335,6 +337,7 @@ public partial class MainWindow : Window
         {
             _isFlashingBatch = false;
             ScanButton.IsEnabled = true;
+            PowerOnStateButton.IsEnabled = true;
             ChannelComboBox.IsEnabled = true;
             ConcurrencyComboBox.IsEnabled = true;
             CancelFlashButton.Visibility = Visibility.Collapsed;
@@ -346,6 +349,7 @@ public partial class MainWindow : Window
         {
             _isFlashingBatch = false;
             ScanButton.IsEnabled = true;
+            PowerOnStateButton.IsEnabled = true;
             ChannelComboBox.IsEnabled = true;
             ConcurrencyComboBox.IsEnabled = true;
             CancelFlashButton.Visibility = Visibility.Collapsed;
@@ -372,6 +376,7 @@ public partial class MainWindow : Window
 
         _isFlashingBatch = false;
         ScanButton.IsEnabled = true;
+        PowerOnStateButton.IsEnabled = true;
         ChannelComboBox.IsEnabled = true;
         ConcurrencyComboBox.IsEnabled = true;
         CancelFlashButton.Visibility = Visibility.Collapsed;
@@ -596,6 +601,48 @@ public partial class MainWindow : Window
     {
         if (_isUpdatingApp) return;
         AppUpdateBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private PowerOnStateMode GetSelectedPostFlashPowerOnState()
+    {
+        if (PostFlashPowerOnComboBox.SelectedItem is ComboBoxItem item && item.Tag is string tag)
+        {
+            return tag switch
+            {
+                "Off" => PowerOnStateMode.Off,
+                "LastSaved" => PowerOnStateMode.LastSaved,
+                "On" => PowerOnStateMode.On,
+                _ => PowerOnStateMode.KeepCurrent
+            };
+        }
+        return PowerOnStateMode.KeepCurrent;
+    }
+
+    private void PowerOnStateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isFlashingBatch) return;
+
+        bool showOther = ShowOtherTasmotaCheck.IsChecked == true;
+        var eligible = _allDevices
+            .Where(d => d.CanConfigurePowerOn && (showOther || d.Category != DeviceCategory.OtherTasmota))
+            .ToList();
+
+        if (eligible.Count == 0)
+        {
+            MessageBox.Show(
+                this,
+                "No configurable EZHome devices found yet.\n\nClick Scan Network first, then use Power-On State to change them in bulk.",
+                "No Devices Found",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        var dlg = new PowerOnStateDialog(eligible, _flasher, WebPasswordBox.Password, msg => Log(msg))
+        {
+            Owner = this
+        };
+        dlg.ShowDialog();
     }
 
     private void AdvancedToggleButton_Click(object sender, RoutedEventArgs e)

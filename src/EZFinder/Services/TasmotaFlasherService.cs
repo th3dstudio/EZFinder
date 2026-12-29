@@ -30,6 +30,12 @@ public sealed class TasmotaFlasherService
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("TH3D-EZFinder/1.0");
     }
 
+    public TasmotaFlasherService(GitHubFirmwareService firmwareService, HttpClient httpClient)
+    {
+        _firmwareService = firmwareService;
+        _http = httpClient;
+    }
+
     public static string GetDefaultBackupDirectory() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "TH3D EZFinder", "Backups");
 
@@ -160,6 +166,7 @@ public sealed class TasmotaFlasherService
                 throw new TimeoutException("Device did not respond after reboot within 80s. Check it in your browser before retrying.");
 
             device.FirmwareVersion = verified.FirmwareVersion;
+            device.PowerOnState = verified.PowerOnState;
             if (!string.IsNullOrWhiteSpace(verified.EzHomeVersion))
             {
                 device.EzHomeVersion = verified.EzHomeVersion;
@@ -176,9 +183,22 @@ public sealed class TasmotaFlasherService
                 log($"[{ip}] Applied 5.0 Wi-Fi tuning defaults.");
             }
 
+            // 6. Optional post-flash Power-On State setting
+            string statusSuffix = string.Empty;
+            if (options.PostFlashPowerOnState != PowerOnStateMode.KeepCurrent)
+            {
+                SetPhase(device, 97, "Setting Power-On State...");
+                var posResult = await SetPowerOnStateAsync(device, options.PostFlashPowerOnState, options.WebPassword, log, ct).ConfigureAwait(false);
+                if (!posResult.Success)
+                {
+                    log($"[{ip}] WARNING: firmware updated, but Power-On State failed: {posResult.Message}");
+                    statusSuffix = " (Power-On failed)";
+                }
+            }
+
             device.FlashSucceeded = true;
             device.IsSelected = false;
-            SetPhase(device, 100, $"Done ({device.FirmwareVersion})");
+            SetPhase(device, 100, $"Done ({device.FirmwareVersion}){statusSuffix}");
             return true;
         }
         catch (OperationCanceledException)
@@ -448,7 +468,80 @@ public sealed class TasmotaFlasherService
         return null;
     }
 
+    public async Task<(bool Success, int? ActualState, string Message)> SetPowerOnStateAsync(
+        DiscoveredDevice device,
+        PowerOnStateMode mode,
+        string webPassword,
+        Action<string> log,
+        CancellationToken ct)
+    {
+        if (mode == PowerOnStateMode.KeepCurrent)
+            return (true, device.PowerOnState, "Unchanged");
+
+        var ip = device.IpAddress;
+        int expected = (int)mode;
+
+        try
+        {
+            // Send SaveState 1 separately (not via Backlog) so PowerOnState returns synchronous JSON
+            if (mode == PowerOnStateMode.LastSaved)
+            {
+                var saveResp = await SendCommandWithResponseAsync(ip, "SaveState 1", webPassword, ct).ConfigureAwait(false);
+                if (!saveResp.Ok)
+                {
+                    var err = $"SaveState 1 failed (HTTP {(int)saveResp.StatusCode})";
+                    log($"[{ip}] ERROR: {err}");
+                    return (false, null, err);
+                }
+            }
+
+            var posResp = await SendCommandWithResponseAsync(ip, $"PowerOnState {expected}", webPassword, ct).ConfigureAwait(false);
+            if (!posResp.Ok)
+            {
+                var err = posResp.StatusCode == HttpStatusCode.Unauthorized
+                    ? "Unauthorized (check Web Password)"
+                    : $"HTTP {(int)posResp.StatusCode}";
+                log($"[{ip}] ERROR setting PowerOnState {expected}: {err}");
+                return (false, null, err);
+            }
+
+            if (!PowerOnStateHelper.TryParsePowerOnStateResponse(posResp.Body, out int actual))
+            {
+                var err = "Unexpected response from device";
+                log($"[{ip}] ERROR setting PowerOnState {expected}: {err} ({posResp.Body})");
+                return (false, null, err);
+            }
+
+            if (actual != expected)
+            {
+                var err = $"Device returned {actual} (expected {expected})";
+                log($"[{ip}] ERROR setting PowerOnState {expected}: {err}");
+                return (false, null, err);
+            }
+
+            device.PowerOnState = actual;
+            var label = PowerOnStateHelper.FormatBadgeText(actual);
+            log($"[{ip}] PowerOnState set to {actual} ({label}).");
+            return (true, actual, label);
+        }
+        catch (OperationCanceledException)
+        {
+            return (false, null, "Cancelled");
+        }
+        catch (Exception ex)
+        {
+            log($"[{ip}] ERROR setting PowerOnState {expected}: {ex.Message}");
+            return (false, null, ex.Message);
+        }
+    }
+
     private async Task SendCommandAsync(string ip, string command, string webPassword, CancellationToken ct)
+    {
+        await SendCommandWithResponseAsync(ip, command, webPassword, ct).ConfigureAwait(false);
+    }
+
+    private async Task<(bool Ok, HttpStatusCode StatusCode, string Body)> SendCommandWithResponseAsync(
+        string ip, string command, string webPassword, CancellationToken ct)
     {
         var encoded = Uri.EscapeDataString(command);
         var url = string.IsNullOrEmpty(webPassword)
@@ -458,7 +551,9 @@ public sealed class TasmotaFlasherService
         using var req = BuildRequest(HttpMethod.Get, url, webPassword, $"http://{ip}/");
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(8));
-        using var _ = await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
+        using var resp = await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
+        var body = await resp.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
+        return (resp.IsSuccessStatusCode, resp.StatusCode, body);
     }
 
     private static HttpRequestMessage BuildRequest(HttpMethod method, string url, string webPassword, string referer)
