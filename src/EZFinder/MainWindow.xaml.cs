@@ -44,7 +44,7 @@ public partial class MainWindow : Window
 
         LoadLocalSubnets();
         Directory.CreateDirectory(TasmotaFlasherService.GetDefaultBackupDirectory());
-        Log($"TH3D EZFinder V1.0.1 ready. Backups folder: {TasmotaFlasherService.GetDefaultBackupDirectory()}");
+        Log($"TH3D EZFinder V1.0.0 ready. Backups folder: {TasmotaFlasherService.GetDefaultBackupDirectory()}");
 
         _initializing = false;
         Loaded += async (_, _) =>

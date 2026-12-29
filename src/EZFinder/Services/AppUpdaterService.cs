@@ -14,7 +14,7 @@ public sealed record AppUpdateInfo(
 
 public sealed class AppUpdaterService
 {
-    public const string CurrentVersion = "1.0.1";
+    public const string CurrentVersion = "1.0.0";
     public const string LatestReleaseApiUrl = "https://api.github.com/repos/th3dstudio/EZFinder/releases/latest";
     public const string ExpectedAssetName = "EZFinder.exe";
 
@@ -164,16 +164,81 @@ public sealed class AppUpdaterService
         return null;
     }
 
+    public static bool IsSupportedExecutablePath(string? exePath)
+    {
+        if (string.IsNullOrWhiteSpace(exePath))
+            return false;
+
+        var fileName = Path.GetFileName(exePath);
+        if (string.IsNullOrWhiteSpace(fileName) || !fileName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (fileName.Equals("dotnet.exe", StringComparison.OrdinalIgnoreCase) ||
+            fileName.Equals("testhost.exe", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        return true;
+    }
+
+    public static string BuildUpdateScript(string currentExe, string newExe, string oldExe, bool relaunch = true)
+    {
+        var relaunchLine = relaunch ? "start \"\" \"!EXE!\"\r\n" : string.Empty;
+        return
+            "@echo off\r\n" +
+            "setlocal\r\n" +
+            $"set \"EXE={currentExe}\"\r\n" +
+            $"set \"NEW={newExe}\"\r\n" +
+            $"set \"OLD={oldExe}\"\r\n" +
+            "setlocal EnableDelayedExpansion\r\n" +
+            "set /a TRIES=0\r\n" +
+            ":waitloop\r\n" +
+            "set /a TRIES+=1\r\n" +
+            "ping -n 2 127.0.0.1 >nul\r\n" +
+            "move /Y \"!EXE!\" \"!OLD!\" >nul 2>nul\r\n" +
+            "if errorlevel 1 goto retry_move\r\n" +
+            "goto replace_new\r\n" +
+            ":retry_move\r\n" +
+            "if !TRIES! LSS 25 goto waitloop\r\n" +
+            "goto cleanup\r\n" +
+            ":replace_new\r\n" +
+            "move /Y \"!NEW!\" \"!EXE!\" >nul 2>nul\r\n" +
+            "if errorlevel 1 goto rollback\r\n" +
+            "del /F /Q \"!OLD!\" >nul 2>nul\r\n" +
+            relaunchLine +
+            "goto cleanup\r\n" +
+            ":rollback\r\n" +
+            "move /Y \"!OLD!\" \"!EXE!\" >nul 2>nul\r\n" +
+            ":cleanup\r\n" +
+            "(goto) 2>nul & del \"%~f0\"\r\n";
+    }
+
     public async Task DownloadAndInstallUpdateAsync(
         AppUpdateInfo update,
         Action<double, string> onProgress,
         CancellationToken ct)
     {
         var currentExe = Environment.ProcessPath;
-        if (string.IsNullOrWhiteSpace(currentExe) ||
-            !Path.GetFileName(currentExe).Equals(ExpectedAssetName, StringComparison.OrdinalIgnoreCase))
+        if (!IsSupportedExecutablePath(currentExe))
         {
-            throw new InvalidOperationException("Auto-update can only run from the standalone EZFinder.exe binary.");
+            throw new InvalidOperationException("Auto-update can only run from a standalone EZFinder Windows executable (.exe).");
+        }
+
+        var exeDir = Path.GetDirectoryName(currentExe!);
+        if (string.IsNullOrWhiteSpace(exeDir) || !Directory.Exists(exeDir))
+        {
+            throw new InvalidOperationException("Auto-update could not determine the folder containing EZFinder.");
+        }
+
+        var writeProbe = Path.Combine(exeDir, $".ezfinder_write_{Guid.NewGuid():N}.tmp");
+        try
+        {
+            using (File.Create(writeProbe, 1, FileOptions.DeleteOnClose)) { }
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            throw new InvalidOperationException(
+                $"EZFinder cannot update itself in '{exeDir}' because the folder is read-only or requires administrator permission. Move EZFinder to a writable folder (such as Downloads or Desktop) and try again.",
+                ex);
         }
 
         var newExe = currentExe + ".new";
@@ -210,34 +275,11 @@ public sealed class AppUpdaterService
             onProgress(100, "Installing update and restarting...");
 
             var scriptPath = Path.Combine(Path.GetTempPath(), $"ezfinder_update_{Environment.ProcessId}.cmd");
-            var script =
-                "@echo off\r\n" +
-                "setlocal\r\n" +
-                $"set \"EXE={currentExe}\"\r\n" +
-                $"set \"NEW={newExe}\"\r\n" +
-                $"set \"OLD={oldExe}\"\r\n" +
-                "set /a TRIES=0\r\n" +
-                ":waitloop\r\n" +
-                "set /a TRIES+=1\r\n" +
-                "ping -n 2 127.0.0.1 >nul\r\n" +
-                "move /Y \"%EXE%\" \"%OLD%\" >nul 2>nul\r\n" +
-                "if errorlevel 1 (\r\n" +
-                "  if %TRIES% LSS 20 goto waitloop\r\n" +
-                "  goto cleanup\r\n" +
-                ")\r\n" +
-                "move /Y \"%NEW%\" \"%EXE%\" >nul 2>nul\r\n" +
-                "if errorlevel 1 (\r\n" +
-                "  move /Y \"%OLD%\" \"%EXE%\" >nul 2>nul\r\n" +
-                "  goto cleanup\r\n" +
-                ")\r\n" +
-                "del /F /Q \"%OLD%\" >nul 2>nul\r\n" +
-                "start \"\" \"%EXE%\"\r\n" +
-                ":cleanup\r\n" +
-                "(goto) 2>nul & del \"%~f0\"\r\n";
+            var script = BuildUpdateScript(currentExe!, newExe, oldExe, relaunch: true);
 
             await File.WriteAllTextAsync(scriptPath, script, ct).ConfigureAwait(false);
 
-            var psi = new ProcessStartInfo("cmd.exe", $"/c \"{scriptPath}\"")
+            var psi = new ProcessStartInfo("cmd.exe", $"/c \"\"{scriptPath}\"\"")
             {
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden,
