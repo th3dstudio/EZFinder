@@ -22,7 +22,7 @@ public partial class MainWindow : Window
     private readonly TasmotaFlasherService _flasher;
 
     private CancellationTokenSource? _scanCts;
-    private CancellationTokenSource? _flashCts;
+    private CancellationTokenSource? _queueCancelCts;
     private FirmwareReleaseInfo? _currentRelease;
     private string _localFolder = string.Empty;
     private string _activeFilter = "All";
@@ -40,7 +40,7 @@ public partial class MainWindow : Window
 
         LoadLocalSubnets();
         Directory.CreateDirectory(TasmotaFlasherService.GetDefaultBackupDirectory());
-        Log($"TH3D EZFinder v1.0.0-beta1 ready. Backups folder: {TasmotaFlasherService.GetDefaultBackupDirectory()}");
+        Log($"TH3D EZFinder v1.0.0-beta2 ready. Backups folder: {TasmotaFlasherService.GetDefaultBackupDirectory()}");
 
         _initializing = false;
         Loaded += async (_, _) => await RefreshFirmwareReleaseAsync();
@@ -210,7 +210,32 @@ public partial class MainWindow : Window
     private void StopScanButton_Click(object sender, RoutedEventArgs e)
     {
         _scanCts?.Cancel();
-        _flashCts?.Cancel();
+    }
+
+    private void CancelFlashButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_queueCancelCts == null || _queueCancelCts.IsCancellationRequested)
+            return;
+
+        _queueCancelCts.Cancel();
+        CancelFlashButton.IsEnabled = false;
+        CancelFlashButton.Content = "Finishing Active...";
+        OverallStatusText.Text = "Cancelling: skipping queued devices, finishing active flash(es)...";
+        Log("Cancel Remaining requested. Queued devices will be skipped; active flash(es) will finish safely.");
+    }
+
+    private void Window_Closing(object sender, CancelEventArgs e)
+    {
+        if (_isFlashingBatch)
+        {
+            e.Cancel = true;
+            MessageBox.Show(
+                this,
+                "A firmware update is currently in progress. Please wait for active device(s) to finish flashing before closing EZFinder.\n\nTip: Click 'Cancel Remaining' to skip any queued devices that have not started yet.",
+                "Firmware Update In Progress",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private async void FlashSelectedButton_Click(object sender, RoutedEventArgs e)
@@ -260,50 +285,49 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() != true)
             return;
 
-        _flashCts?.Cancel();
-        _flashCts = new CancellationTokenSource();
-        var ct = _flashCts.Token;
+        _queueCancelCts?.Dispose();
+        _queueCancelCts = new CancellationTokenSource();
+        var queueCt = _queueCancelCts.Token;
 
         _isFlashingBatch = true;
         ScanButton.IsEnabled = false;
         FlashSelectedButton.IsEnabled = false;
-        StopScanButton.IsEnabled = true;
+        ChannelComboBox.IsEnabled = false;
+        ConcurrencyComboBox.IsEnabled = false;
+        CancelFlashButton.Content = "Cancel Remaining";
+        CancelFlashButton.IsEnabled = true;
+        CancelFlashButton.Visibility = Visibility.Visible;
         OverallProgressBar.Value = 0;
 
         Log($"Starting bulk update of {selected.Count} device(s) from {_currentRelease.SummaryLabel} (parallel={options.MaxConcurrency}).");
 
-        int completed = 0;
-        int succeeded = 0;
-        using var gate = new SemaphoreSlim(options.MaxConcurrency);
-
-        var tasks = selected.Select(async device =>
-        {
-            await gate.WaitAsync(ct);
-            try
+        var result = await BulkFlashCoordinator.RunBatchAsync(
+            selected,
+            options.MaxConcurrency,
+            device => _flasher.FlashDeviceAsync(device, _currentRelease, options, msg => Log(msg), CancellationToken.None),
+            (done, total, okCount, skippedCount) => Dispatcher.BeginInvoke(() =>
             {
-                bool ok = await _flasher.FlashDeviceAsync(device, _currentRelease, options, msg => Log(msg), ct);
-                if (ok) Interlocked.Increment(ref succeeded);
-            }
-            finally
-            {
-                int done = Interlocked.Increment(ref completed);
-                Dispatcher.Invoke(() =>
-                {
-                    OverallProgressBar.Value = (double)done / selected.Count * 100.0;
-                    OverallStatusText.Text = $"Updating {done} / {selected.Count} ({succeeded} succeeded)...";
-                    UpdateCountsAndButtons();
-                });
-                gate.Release();
-            }
-        });
-
-        await Task.WhenAll(tasks);
+                OverallProgressBar.Value = total > 0 ? (double)done / total * 100.0 : 0;
+                OverallStatusText.Text = skippedCount > 0
+                    ? $"Updating {done} / {total} ({okCount} succeeded, {skippedCount} skipped)..."
+                    : $"Updating {done} / {total} ({okCount} succeeded)...";
+                UpdateCountsAndButtons();
+            }),
+            queueCt);
 
         _isFlashingBatch = false;
         ScanButton.IsEnabled = true;
-        StopScanButton.IsEnabled = false;
-        OverallStatusText.Text = $"Bulk update finished: {succeeded} / {selected.Count} succeeded.";
-        Log($"Bulk update finished: {succeeded} / {selected.Count} succeeded.");
+        ChannelComboBox.IsEnabled = true;
+        ConcurrencyComboBox.IsEnabled = true;
+        CancelFlashButton.Visibility = Visibility.Collapsed;
+        CancelFlashButton.Content = "Cancel Remaining";
+        CancelFlashButton.IsEnabled = true;
+
+        string summary = result.WasCancelled
+            ? $"Bulk update cancelled: {result.Succeeded} succeeded, {result.Skipped} skipped, {result.Failed} failed."
+            : $"Bulk update finished: {result.Succeeded} / {result.Total} succeeded.";
+        OverallStatusText.Text = summary;
+        Log(summary);
         UpdateCountsAndButtons();
     }
 
