@@ -1,0 +1,189 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+
+namespace EZFinder.Models;
+
+public sealed class DiscoveredDevice : INotifyPropertyChanged
+{
+    private bool _isSelected;
+    private EzHomeTarget _selectedTarget = EzHomeTarget.None;
+    private string _statusText = "Ready";
+    private double _progressPercent;
+    private bool _isFlashing;
+    private bool _flashSucceeded;
+    private bool _flashFailed;
+    private string _firmwareVersion = string.Empty;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string IpAddress { get; init; } = string.Empty;
+    public int WebPort { get; init; } = 80;
+    public string WebUrl { get; init; } = string.Empty;
+    public DeviceCategory Category { get; init; }
+    public string CategoryLabel => Category switch
+    {
+        DeviceCategory.EzHome => "EZHome",
+        DeviceCategory.OctoPrint => "OctoPrint",
+        DeviceCategory.Klipper => "Klipper",
+        DeviceCategory.OtherTasmota => "Tasmota",
+        _ => "Unknown"
+    };
+
+    public string DetectedModel { get; init; } = string.Empty;
+    public string DisplayName { get; init; } = string.Empty;
+    public string Hostname { get; init; } = string.Empty;
+    public string ChipFamily { get; init; } = string.Empty;
+    public string MacAddress { get; init; } = string.Empty;
+    public string ModuleName { get; init; } = string.Empty;
+    public string SignalOrState { get; init; } = string.Empty;
+    public int? RssiDbm { get; init; }
+    public int? FreeSpaceKb { get; init; }
+    public int? ProgramSizeKb { get; init; }
+    public bool NeedsAuth { get; init; }
+    public bool IsMinimal { get; init; }
+    public bool CanFlash => Category is DeviceCategory.EzHome or DeviceCategory.OtherTasmota && !NeedsAuth && IsKnownArchitecture;
+    public bool CanSsh => Category is DeviceCategory.OctoPrint or DeviceCategory.Klipper;
+
+    public bool IsKnownArchitecture
+    {
+        get
+        {
+            var upper = ChipFamily.ToUpperInvariant();
+            return upper.Contains("ESP8266") || upper.Contains("ESP8285") || upper.Contains("ESP32");
+        }
+    }
+
+    public EzHomeTarget AutoDetectedTarget { get; init; } = EzHomeTarget.None;
+
+    public ObservableCollection<TargetOption> AvailableTargets { get; } = new();
+
+    public bool IsManuallyOverridden =>
+        SelectedTarget != EzHomeTarget.None && SelectedTarget != AutoDetectedTarget;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected != value)
+            {
+                _isSelected = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public EzHomeTarget SelectedTarget
+    {
+        get => _selectedTarget;
+        set
+        {
+            if (_selectedTarget != value)
+            {
+                _selectedTarget = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(IsManuallyOverridden));
+            }
+        }
+    }
+
+    public string FirmwareVersion
+    {
+        get => _firmwareVersion;
+        set
+        {
+            if (_firmwareVersion != value)
+            {
+                _firmwareVersion = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string StatusText
+    {
+        get => _statusText;
+        set
+        {
+            if (_statusText != value)
+            {
+                _statusText = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public double ProgressPercent
+    {
+        get => _progressPercent;
+        set
+        {
+            if (Math.Abs(_progressPercent - value) > 0.01)
+            {
+                _progressPercent = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool IsFlashing
+    {
+        get => _isFlashing;
+        set
+        {
+            if (_isFlashing != value)
+            {
+                _isFlashing = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool FlashSucceeded
+    {
+        get => _flashSucceeded;
+        set
+        {
+            if (_flashSucceeded != value)
+            {
+                _flashSucceeded = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool FlashFailed
+    {
+        get => _flashFailed;
+        set
+        {
+            if (_flashFailed != value)
+            {
+                _flashFailed = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public void PopulateAvailableTargets()
+    {
+        AvailableTargets.Clear();
+        AvailableTargets.Add(new TargetOption(EzHomeTarget.None, "Skip / None"));
+
+        var upper = ChipFamily.ToUpperInvariant();
+        if (upper.Contains("ESP8266") || upper.Contains("ESP8285"))
+        {
+            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZPlug, EzHomeTarget.EZPlug.GetDisplayName()));
+            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZPlugPlus, EzHomeTarget.EZPlugPlus.GetDisplayName()));
+            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZBulb, EzHomeTarget.EZBulb.GetDisplayName()));
+        }
+        else if (upper.Contains("ESP32"))
+        {
+            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZPlugV2, EzHomeTarget.EZPlugV2.GetDisplayName()));
+        }
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+}

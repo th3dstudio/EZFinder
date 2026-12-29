@@ -1,0 +1,462 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using EZFinder.Models;
+using EZFinder.Services;
+using EZFinder.Views;
+using Microsoft.Win32;
+
+namespace EZFinder;
+
+public partial class MainWindow : Window
+{
+    private readonly ObservableCollection<DiscoveredDevice> _allDevices = new();
+    private readonly ICollectionView _devicesView;
+    private readonly SubnetScannerService _scanner = new();
+    private readonly GitHubFirmwareService _firmwareService = new();
+    private readonly TasmotaFlasherService _flasher;
+
+    private CancellationTokenSource? _scanCts;
+    private CancellationTokenSource? _flashCts;
+    private FirmwareReleaseInfo? _currentRelease;
+    private string _localFolder = string.Empty;
+    private string _activeFilter = "All";
+    private bool _isFlashingBatch;
+    private bool _initializing = true;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _flasher = new TasmotaFlasherService(_firmwareService);
+
+        _devicesView = CollectionViewSource.GetDefaultView(_allDevices);
+        _devicesView.Filter = DeviceMatchesFilter;
+        DevicesGrid.ItemsSource = _devicesView;
+
+        LoadLocalSubnets();
+        Directory.CreateDirectory(TasmotaFlasherService.GetDefaultBackupDirectory());
+        Log($"TH3D EZFinder v1.0.0-beta1 ready. Backups folder: {TasmotaFlasherService.GetDefaultBackupDirectory()}");
+
+        _initializing = false;
+        Loaded += async (_, _) => await RefreshFirmwareReleaseAsync();
+    }
+
+    private void LoadLocalSubnets()
+    {
+        var subnets = SubnetHelper.GetLocalSubnets();
+        SubnetComboBox.ItemsSource = subnets;
+        SubnetComboBox.DisplayMemberPath = nameof(SubnetInterfaceInfo.Label);
+        if (subnets.Count > 0)
+        {
+            SubnetComboBox.SelectedIndex = 0;
+            SubnetTextBox.Text = subnets[0].Cidr;
+        }
+        else
+        {
+            SubnetTextBox.Text = "192.168.1.0/24";
+        }
+    }
+
+    private bool DeviceMatchesFilter(object obj)
+    {
+        if (obj is not DiscoveredDevice d) return false;
+        if (d.Category == DeviceCategory.OtherTasmota && ShowOtherTasmotaCheck.IsChecked != true)
+            return false;
+
+        return _activeFilter switch
+        {
+            "EZHome" => d.Category == DeviceCategory.EzHome,
+            "OctoPrint" => d.Category == DeviceCategory.OctoPrint,
+            "Klipper" => d.Category == DeviceCategory.Klipper,
+            _ => true
+        };
+    }
+
+    private void UpdateCountsAndButtons()
+    {
+        bool showOther = ShowOtherTasmotaCheck.IsChecked == true;
+        int ezCount = _allDevices.Count(d => d.Category == DeviceCategory.EzHome);
+        int octoCount = _allDevices.Count(d => d.Category == DeviceCategory.OctoPrint);
+        int klipperCount = _allDevices.Count(d => d.Category == DeviceCategory.Klipper);
+        int totalVisible = _allDevices.Count(d => showOther || d.Category != DeviceCategory.OtherTasmota);
+        int selectedCount = _allDevices.Count(d => d.IsSelected && d.CanFlash && d.SelectedTarget != EzHomeTarget.None);
+
+        FilterAllButton.Content = $"All ({totalVisible})";
+        FilterEzHomeButton.Content = $"EZHome ({ezCount})";
+        FilterOctoButton.Content = $"OctoPrint ({octoCount})";
+        FilterKlipperButton.Content = $"Klipper ({klipperCount})";
+        FlashSelectedButton.Content = $"Review & Flash Selected ({selectedCount})";
+        FlashSelectedButton.IsEnabled = !_isFlashingBatch && selectedCount > 0 && _currentRelease != null;
+
+        EmptyStateText.Visibility = totalVisible == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private FirmwareChannel GetSelectedChannel()
+    {
+        if (ChannelComboBox.SelectedItem is ComboBoxItem item && item.Tag is string tag)
+        {
+            return tag switch
+            {
+                "Beta" => FirmwareChannel.GitHubBeta,
+                "Local" => FirmwareChannel.LocalFolder,
+                _ => FirmwareChannel.GitHubStable
+            };
+        }
+        return FirmwareChannel.GitHubStable;
+    }
+
+    private async Task RefreshFirmwareReleaseAsync()
+    {
+        var channel = GetSelectedChannel();
+        BrowseFolderButton.Visibility = channel == FirmwareChannel.LocalFolder ? Visibility.Visible : Visibility.Collapsed;
+
+        if (channel == FirmwareChannel.LocalFolder && string.IsNullOrWhiteSpace(_localFolder))
+        {
+            _currentRelease = null;
+            ReleaseBadgeText.Text = "Choose a folder";
+            UpdateCountsAndButtons();
+            return;
+        }
+
+        try
+        {
+            ReleaseBadgeText.Text = "Loading...";
+            RefreshReleaseButton.IsEnabled = false;
+            var release = await _firmwareService.ResolveReleaseAsync(channel, _localFolder, CancellationToken.None);
+            _currentRelease = release;
+            ReleaseBadgeText.Text = release.SummaryLabel;
+            Log($"Firmware source loaded: {release.SummaryLabel} ({release.Assets.Count} files).");
+        }
+        catch (Exception ex)
+        {
+            _currentRelease = null;
+            ReleaseBadgeText.Text = "Load failed";
+            Log($"ERROR loading firmware source: {ex.Message}");
+        }
+        finally
+        {
+            RefreshReleaseButton.IsEnabled = true;
+            UpdateCountsAndButtons();
+        }
+    }
+
+    private async void ScanButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!SubnetHelper.TryParseTargetHosts(SubnetTextBox.Text, out var hosts, out var err))
+        {
+            MessageBox.Show(this, err, "Invalid Subnet", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        _scanCts?.Cancel();
+        _scanCts = new CancellationTokenSource();
+        var ct = _scanCts.Token;
+
+        _allDevices.Clear();
+        UpdateCountsAndButtons();
+        ScanButton.IsEnabled = false;
+        StopScanButton.IsEnabled = true;
+        OverallProgressBar.Value = 0;
+        OverallStatusText.Text = $"Scanning {hosts.Count} host(s)...";
+        Log($"Starting scan of {SubnetTextBox.Text.Trim()} ({hosts.Count} hosts)...");
+
+        var options = new ScanOptions
+        {
+            SubnetInput = SubnetTextBox.Text.Trim(),
+            WebPassword = WebPasswordBox.Password
+        };
+
+        try
+        {
+            await _scanner.ScanAsync(
+                hosts,
+                options,
+                device => Dispatcher.BeginInvoke(() =>
+                {
+                    _allDevices.Add(device);
+                    _devicesView.Refresh();
+                    UpdateCountsAndButtons();
+                    Log($"Found [{device.CategoryLabel}] {device.DetectedModel} at {device.IpAddress} ({device.FirmwareVersion})");
+                }),
+                (done, total) => Dispatcher.BeginInvoke(() =>
+                {
+                    double pct = total > 0 ? (double)done / total * 100.0 : 0;
+                    OverallProgressBar.Value = pct;
+                    OverallStatusText.Text = $"Scanning {done} / {total} ({_allDevices.Count} found)...";
+                }),
+                ct);
+
+            OverallStatusText.Text = $"Scan complete: {_allDevices.Count} device(s) found.";
+            Log($"Scan complete. Found {_allDevices.Count} device(s).");
+        }
+        catch (OperationCanceledException)
+        {
+            OverallStatusText.Text = $"Scan stopped ({_allDevices.Count} found).";
+            Log("Scan cancelled.");
+        }
+        finally
+        {
+            ScanButton.IsEnabled = true;
+            StopScanButton.IsEnabled = false;
+            UpdateCountsAndButtons();
+        }
+    }
+
+    private void StopScanButton_Click(object sender, RoutedEventArgs e)
+    {
+        _scanCts?.Cancel();
+        _flashCts?.Cancel();
+    }
+
+    private async void FlashSelectedButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentRelease == null)
+        {
+            MessageBox.Show(this, "Please select and load a firmware source first.", "No Firmware Source", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var selected = _allDevices
+            .Where(d => d.IsSelected && d.CanFlash && d.SelectedTarget != EzHomeTarget.None)
+            .ToList();
+
+        if (selected.Count == 0)
+        {
+            MessageBox.Show(this, "Select at least one flashable EZHome device with a target firmware.", "Nothing Selected", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        // Pre-flight architecture safety check
+        var mismatch = selected.FirstOrDefault(d => !d.SelectedTarget.MatchesArchitecture(d.ChipFamily));
+        if (mismatch != null)
+        {
+            MessageBox.Show(
+                this,
+                $"Architecture mismatch on {mismatch.IpAddress}: cannot flash {mismatch.SelectedTarget.GetDisplayName()} onto {mismatch.ChipFamily}.",
+                "Safety Block",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            return;
+        }
+
+        int concurrency = 2;
+        if (ConcurrencyComboBox.SelectedItem is ComboBoxItem ci && ci.Tag is string cs && int.TryParse(cs, out int parsed))
+            concurrency = Math.Clamp(parsed, 1, 4);
+
+        var options = new FlashOptions
+        {
+            ApplyWifiTuning = WifiTuningCheck.IsChecked == true,
+            MaxConcurrency = concurrency,
+            WebPassword = WebPasswordBox.Password,
+            BackupDirectory = TasmotaFlasherService.GetDefaultBackupDirectory()
+        };
+
+        var dlg = new ConfirmFlashDialog(selected, _currentRelease, options) { Owner = this };
+        if (dlg.ShowDialog() != true)
+            return;
+
+        _flashCts?.Cancel();
+        _flashCts = new CancellationTokenSource();
+        var ct = _flashCts.Token;
+
+        _isFlashingBatch = true;
+        ScanButton.IsEnabled = false;
+        FlashSelectedButton.IsEnabled = false;
+        StopScanButton.IsEnabled = true;
+        OverallProgressBar.Value = 0;
+
+        Log($"Starting bulk update of {selected.Count} device(s) from {_currentRelease.SummaryLabel} (parallel={options.MaxConcurrency}).");
+
+        int completed = 0;
+        int succeeded = 0;
+        using var gate = new SemaphoreSlim(options.MaxConcurrency);
+
+        var tasks = selected.Select(async device =>
+        {
+            await gate.WaitAsync(ct);
+            try
+            {
+                bool ok = await _flasher.FlashDeviceAsync(device, _currentRelease, options, msg => Log(msg), ct);
+                if (ok) Interlocked.Increment(ref succeeded);
+            }
+            finally
+            {
+                int done = Interlocked.Increment(ref completed);
+                Dispatcher.Invoke(() =>
+                {
+                    OverallProgressBar.Value = (double)done / selected.Count * 100.0;
+                    OverallStatusText.Text = $"Updating {done} / {selected.Count} ({succeeded} succeeded)...";
+                    UpdateCountsAndButtons();
+                });
+                gate.Release();
+            }
+        });
+
+        await Task.WhenAll(tasks);
+
+        _isFlashingBatch = false;
+        ScanButton.IsEnabled = true;
+        StopScanButton.IsEnabled = false;
+        OverallStatusText.Text = $"Bulk update finished: {succeeded} / {selected.Count} succeeded.";
+        Log($"Bulk update finished: {succeeded} / {selected.Count} succeeded.");
+        UpdateCountsAndButtons();
+    }
+
+    private void SubnetComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_initializing && SubnetComboBox.SelectedItem is SubnetInterfaceInfo info)
+            SubnetTextBox.Text = info.Cidr;
+    }
+
+    private async void ChannelComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing) return;
+        if (GetSelectedChannel() == FirmwareChannel.LocalFolder && string.IsNullOrWhiteSpace(_localFolder))
+        {
+            BrowseFolderButton.Visibility = Visibility.Visible;
+            PromptLocalFolder();
+            return;
+        }
+        await RefreshFirmwareReleaseAsync();
+    }
+
+    private void BrowseFolderButton_Click(object sender, RoutedEventArgs e) => PromptLocalFolder();
+
+    private async void PromptLocalFolder()
+    {
+        var dlg = new OpenFolderDialog { Title = "Select Folder Containing EZHome Firmware Binaries" };
+        if (dlg.ShowDialog(this) == true)
+        {
+            _localFolder = dlg.FolderName;
+            await RefreshFirmwareReleaseAsync();
+        }
+    }
+
+    private async void RefreshReleaseButton_Click(object sender, RoutedEventArgs e) => await RefreshFirmwareReleaseAsync();
+
+    private void FilterButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender == FilterAllButton) _activeFilter = "All";
+        else if (sender == FilterEzHomeButton) _activeFilter = "EZHome";
+        else if (sender == FilterOctoButton) _activeFilter = "OctoPrint";
+        else if (sender == FilterKlipperButton) _activeFilter = "Klipper";
+
+        FilterAllButton.IsChecked = _activeFilter == "All";
+        FilterEzHomeButton.IsChecked = _activeFilter == "EZHome";
+        FilterOctoButton.IsChecked = _activeFilter == "OctoPrint";
+        FilterKlipperButton.IsChecked = _activeFilter == "Klipper";
+        _devicesView.Refresh();
+    }
+
+    private void ShowOtherTasmotaCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_initializing) return;
+        _devicesView.Refresh();
+        UpdateCountsAndButtons();
+    }
+
+    private void SelectAllEzHomeButton_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var d in _allDevices.Where(x => x.Category == DeviceCategory.EzHome && x.CanFlash && x.SelectedTarget != EzHomeTarget.None))
+            d.IsSelected = true;
+        UpdateCountsAndButtons();
+    }
+
+    private void ClearSelectionButton_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var d in _allDevices)
+            d.IsSelected = false;
+        UpdateCountsAndButtons();
+    }
+
+    private void DeviceCheckBox_Click(object sender, RoutedEventArgs e) => UpdateCountsAndButtons();
+    private void TargetComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateCountsAndButtons();
+
+    private void OpenWebUiButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: DiscoveredDevice d })
+            OpenUrl(d.WebUrl);
+    }
+
+    private void DevicesGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (DevicesGrid.SelectedItem is DiscoveredDevice d)
+            OpenUrl(d.WebUrl);
+    }
+
+    private void CopyIpButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: DiscoveredDevice d })
+        {
+            Clipboard.SetText(d.IpAddress);
+            Log($"Copied IP address: {d.IpAddress}");
+        }
+    }
+
+    private void OpenSshButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: DiscoveredDevice d })
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo("cmd.exe", $"/k ssh pi@{d.IpAddress}") { UseShellExecute = true });
+                Log($"Launched SSH session to pi@{d.IpAddress}");
+            }
+            catch (Exception ex)
+            {
+                Log($"ERROR launching SSH: {ex.Message}");
+            }
+        }
+    }
+
+    private void OpenBackupsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dir = TasmotaFlasherService.GetDefaultBackupDirectory();
+        Directory.CreateDirectory(dir);
+        Process.Start(new ProcessStartInfo("explorer.exe", dir) { UseShellExecute = true });
+    }
+
+    private void OpenEzHomeRepoButton_Click(object sender, RoutedEventArgs e) => OpenUrl("https://github.com/th3dstudio/EZHome/releases");
+    private void OpenSupportButton_Click(object sender, RoutedEventArgs e) => OpenUrl("https://th3dstudio.com/support/");
+
+    private void ToggleLogButton_Click(object sender, RoutedEventArgs e)
+    {
+        LogPanel.Visibility = ToggleLogButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void CopyLogButton_Click(object sender, RoutedEventArgs e)
+    {
+        Clipboard.SetText(LogTextBox.Text);
+    }
+
+    private void ClearLogButton_Click(object sender, RoutedEventArgs e)
+    {
+        LogTextBox.Clear();
+    }
+
+    private void Log(string message)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            LogTextBox.AppendText($"[{DateTime.Now:HH:mm:ss}] {message}{Environment.NewLine}");
+            LogTextBox.ScrollToEnd();
+        });
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch
+        {
+            // Ignore browser launch failures
+        }
+    }
+}

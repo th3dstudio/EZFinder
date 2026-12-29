@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="TH3D EZFinder Logo">
+  <defs>
+    <linearGradient id="ezf_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#181a1f"/>
+      <stop offset="55%" stop-color="#131720"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="ezf_bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#008b9c"/>
+      <stop offset="48%" stop-color="#82cbe1"/>
+      <stop offset="100%" stop-color="#db6c04"/>
+    </linearGradient>
+    <linearGradient id="ezf_sweep" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#82cbe1" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#008b9c" stop-opacity="0.02"/>
+    </linearGradient>
+    <radialGradient id="ezf_glow_t" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#008b9c" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#008b9c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ezf_glow_o" cx="76%" cy="28%" r="32%">
+      <stop offset="0%" stop-color="#db6c04" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#db6c04" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="ezf_clip">
+      <rect x="12" y="12" width="488" height="488" rx="92"/>
+    </clipPath>
+    <pattern id="ezf_grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#82cbe1" stroke-width="0.8" stroke-opacity="0.06"/>
+    </pattern>
+  </defs>
+
+  <g clip-path="url(#ezf_clip)">
+    <rect x="12" y="12" width="488" height="488" rx="92" fill="url(#ezf_bg)"/>
+    <rect x="12" y="12" width="488" height="488" fill="url(#ezf_grid)"/>
+    <rect x="12" y="12" width="488" height="488" fill="url(#ezf_glow_t)"/>
+    <rect x="12" y="12" width="488" height="488" fill="url(#ezf_glow_o)"/>
+
+    <rect x="12" y="12" width="488" height="12" fill="url(#ezf_bar)"/>
+
+    <!-- Radar rings centered at (256, 224) -->
+    <circle cx="256" cy="224" r="146" fill="#0f172a" fill-opacity="0.55" stroke="#008b9c" stroke-width="10" stroke-opacity="0.72"/>
+    <circle cx="256" cy="224" r="102" fill="none" stroke="#82cbe1" stroke-width="5" stroke-opacity="0.34" stroke-dasharray="12 10"/>
+    <circle cx="256" cy="224" r="58" fill="none" stroke="#82cbe1" stroke-width="5" stroke-opacity="0.55"/>
+
+    <!-- Crosshairs -->
+    <line x1="110" y1="224" x2="402" y2="224" stroke="#82cbe1" stroke-width="2.5" stroke-opacity="0.22"/>
+    <line x1="256" y1="78" x2="256" y2="370" stroke="#82cbe1" stroke-width="2.5" stroke-opacity="0.22"/>
+
+    <!-- Sweep wedge -->
+    <path d="M 256 224 L 256 78 A 146 146 0 0 1 384 152 Z" fill="url(#ezf_sweep)"/>
+    <line x1="256" y1="224" x2="384" y2="152" stroke="#82cbe1" stroke-width="8" stroke-linecap="round"/>
+
+    <!-- Center hub -->
+    <circle cx="256" cy="224" r="20" fill="#0f172a" stroke="#82cbe1" stroke-width="7"/>
+    <circle cx="256" cy="224" r="7" fill="#db6c04"/>
+
+    <!-- Discovered device nodes -->
+    <circle cx="326" cy="176" r="18" fill="#2e1c0d" stroke="#db6c04" stroke-width="5"/>
+    <circle cx="326" cy="176" r="7" fill="#fdba74"/>
+
+    <circle cx="192" cy="158" r="13" fill="#0d2b33" stroke="#82cbe1" stroke-width="4.5"/>
+    <circle cx="192" cy="158" r="4.5" fill="#82cbe1"/>
+
+    <circle cx="188" cy="296" r="13" fill="#0d2b33" stroke="#008b9c" stroke-width="4.5"/>
+    <circle cx="188" cy="296" r="4.5" fill="#82cbe1"/>
+
+    <circle cx="332" cy="292" r="11" fill="#2e1c0d" stroke="#db6c04" stroke-width="4"/>
+
+    <!-- Brand label bar -->
+    <text x="256" y="438" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="44" font-weight="800" letter-spacing="2.8" fill="#ffffff">EZFINDER</text>
+    <text x="256" y="468" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="4.2" fill="#82cbe1">TH3D STUDIO</text>
+
+    <rect x="330" y="488" width="170" height="12" fill="#db6c04" fill-opacity="0.9"/>
+  </g>
+
+  <rect x="12" y="12" width="488" height="488" rx="92" fill="none" stroke="#2c3440" stroke-width="6"/>
+</svg>
