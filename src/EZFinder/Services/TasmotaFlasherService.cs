@@ -160,6 +160,12 @@ public sealed class TasmotaFlasherService
                 throw new TimeoutException("Device did not respond after reboot within 80s. Check it in your browser before retrying.");
 
             device.FirmwareVersion = verified.FirmwareVersion;
+            if (!string.IsNullOrWhiteSpace(verified.EzHomeVersion))
+            {
+                device.EzHomeVersion = verified.EzHomeVersion;
+                device.IsUpToDate = !string.IsNullOrWhiteSpace(release.ResolvedVersion) &&
+                                    verified.EzHomeVersion.Equals(release.ResolvedVersion, StringComparison.OrdinalIgnoreCase);
+            }
             log($"[{ip}] Verified back online on version: {verified.FirmwareVersion}");
 
             // 5. Optional rock-solid Wi-Fi tuning
@@ -409,7 +415,25 @@ public sealed class TasmotaFlasherService
                     if (parsed != null)
                     {
                         if (!requireNonMinimal || !parsed.IsMinimal)
+                        {
+                            try
+                            {
+                                using var rootReq = BuildRequest(HttpMethod.Get, $"http://{ip}/", webPassword, $"http://{ip}/");
+                                using var rootCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                                rootCts.CancelAfter(TimeSpan.FromSeconds(3));
+                                using var rootResp = await _http.SendAsync(rootReq, rootCts.Token).ConfigureAwait(false);
+                                if (rootResp.IsSuccessStatusCode)
+                                {
+                                    var html = await rootResp.Content.ReadAsStringAsync(rootCts.Token).ConfigureAwait(false);
+                                    TasmotaEzHomeProbe.ApplyEzHomeFooterVersion(parsed, html);
+                                }
+                            }
+                            catch
+                            {
+                                // Footer fetch is best-effort enrichment
+                            }
                             return parsed;
+                        }
                     }
                 }
             }

@@ -36,8 +36,13 @@ public sealed class FirmwareValidatorAndReleaseTests
     {
         var svc = new GitHubFirmwareService();
         var stable = await svc.ResolveReleaseAsync(FirmwareChannel.GitHubStable, null, CancellationToken.None);
-        Assert.Equal("V4.1", stable.TagName);
+        Assert.False(string.IsNullOrWhiteSpace(stable.TagName));
         Assert.False(stable.IsPreRelease);
+        Assert.True(stable.Assets.ContainsKey("EZPlug.bin.gz"));
+        Assert.True(stable.Assets.ContainsKey("EZPlugPlus.bin.gz"));
+        Assert.True(stable.Assets.ContainsKey("EZBulb.bin.gz"));
+        Assert.True(stable.Assets.ContainsKey("EZHome-minimal.bin.gz"));
+        Assert.True(stable.Assets.ContainsKey("EZPlugV2.bin"));
 
         var beta = await svc.ResolveReleaseAsync(FirmwareChannel.GitHubBeta, null, CancellationToken.None);
         Assert.Equal("beta", beta.TagName);

@@ -19,19 +19,23 @@ public partial class MainWindow : Window
     private readonly ICollectionView _devicesView;
     private readonly SubnetScannerService _scanner = new();
     private readonly GitHubFirmwareService _firmwareService = new();
+    private readonly AppUpdaterService _appUpdater = new();
     private readonly TasmotaFlasherService _flasher;
 
     private CancellationTokenSource? _scanCts;
     private CancellationTokenSource? _queueCancelCts;
     private FirmwareReleaseInfo? _currentRelease;
+    private AppUpdateInfo? _availableAppUpdate;
     private string _localFolder = string.Empty;
     private string _activeFilter = "All";
     private bool _isFlashingBatch;
+    private bool _isUpdatingApp;
     private bool _initializing = true;
 
     public MainWindow()
     {
         InitializeComponent();
+        AppUpdaterService.CleanupStaleUpdateFiles();
         _flasher = new TasmotaFlasherService(_firmwareService);
 
         _devicesView = CollectionViewSource.GetDefaultView(_allDevices);
@@ -40,10 +44,15 @@ public partial class MainWindow : Window
 
         LoadLocalSubnets();
         Directory.CreateDirectory(TasmotaFlasherService.GetDefaultBackupDirectory());
-        Log($"TH3D EZFinder v1.0.0-beta2 ready. Backups folder: {TasmotaFlasherService.GetDefaultBackupDirectory()}");
+        Log($"TH3D EZFinder V1.0.0 ready. Backups folder: {TasmotaFlasherService.GetDefaultBackupDirectory()}");
 
         _initializing = false;
-        Loaded += async (_, _) => await RefreshFirmwareReleaseAsync();
+        Loaded += async (_, _) =>
+        {
+            await Task.WhenAll(
+                RefreshFirmwareReleaseAsync(),
+                CheckForAppUpdateAsync(silent: true));
+        };
     }
 
     private void LoadLocalSubnets()
@@ -130,6 +139,8 @@ public partial class MainWindow : Window
             var release = await _firmwareService.ResolveReleaseAsync(channel, _localFolder, CancellationToken.None);
             _currentRelease = release;
             ReleaseBadgeText.Text = release.SummaryLabel;
+            foreach (var d in _allDevices.Where(x => x.Category == DeviceCategory.EzHome))
+                d.ApplyTargetReleaseVersion(release.ResolvedVersion);
             Log($"Firmware source loaded: {release.SummaryLabel} ({release.Assets.Count} files).");
         }
         catch (Exception ex)
@@ -178,10 +189,12 @@ public partial class MainWindow : Window
                 options,
                 device => Dispatcher.BeginInvoke(() =>
                 {
+                    if (_currentRelease != null)
+                        device.ApplyTargetReleaseVersion(_currentRelease.ResolvedVersion);
                     _allDevices.Add(device);
                     _devicesView.Refresh();
                     UpdateCountsAndButtons();
-                    Log($"Found [{device.CategoryLabel}] {device.DetectedModel} at {device.IpAddress} ({device.FirmwareVersion})");
+                    Log($"Found [{device.CategoryLabel}] {device.DetectedModel} at {device.IpAddress} ({device.FirmwareVersion}){(device.IsUpToDate ? " [up to date]" : "")}");
                 }),
                 (done, total) => Dispatcher.BeginInvoke(() =>
                 {
@@ -386,8 +399,13 @@ public partial class MainWindow : Window
 
     private void SelectAllEzHomeButton_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var d in _allDevices.Where(x => x.Category == DeviceCategory.EzHome && x.CanFlash && x.SelectedTarget != EzHomeTarget.None))
+        var candidates = _allDevices
+            .Where(x => x.Category == DeviceCategory.EzHome && x.CanFlash && x.SelectedTarget != EzHomeTarget.None && !x.IsUpToDate)
+            .ToList();
+        foreach (var d in candidates)
             d.IsSelected = true;
+        if (candidates.Count == 0 && _allDevices.Any(x => x.Category == DeviceCategory.EzHome && x.IsUpToDate))
+            Log("All discovered EZHome devices are already up to date. Check individual boxes to force a re-flash.");
         UpdateCountsAndButtons();
     }
 
@@ -447,6 +465,96 @@ public partial class MainWindow : Window
 
     private void OpenEzHomeRepoButton_Click(object sender, RoutedEventArgs e) => OpenUrl("https://github.com/th3dstudio/EZHome/releases");
     private void OpenSupportButton_Click(object sender, RoutedEventArgs e) => OpenUrl("https://th3dstudio.com/support/");
+
+    private async void CheckUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        await CheckForAppUpdateAsync(silent: false);
+    }
+
+    private async Task CheckForAppUpdateAsync(bool silent)
+    {
+        if (_isUpdatingApp) return;
+        CheckUpdateButton.IsEnabled = false;
+        try
+        {
+            var info = await _appUpdater.CheckForUpdateAsync(CancellationToken.None);
+            if (info != null)
+            {
+                _availableAppUpdate = info;
+                AppUpdateText.Text = $"Update available: {info.ReleaseName} ({info.AssetSizeBytes / 1_048_576.0:F1} MB)";
+                AppUpdateProgressBar.Visibility = Visibility.Collapsed;
+                InstallAppUpdateButton.IsEnabled = true;
+                InstallAppUpdateButton.Content = "Update & Restart";
+                AppUpdateBanner.Visibility = Visibility.Visible;
+                Log($"EZFinder update available: {info.TagName} ({info.HtmlUrl})");
+            }
+            else if (!silent)
+            {
+                Log($"TH3D EZFinder V{AppUpdaterService.CurrentVersion} is up to date.");
+                MessageBox.Show(this, $"You are already running the latest version of TH3D EZFinder (V{AppUpdaterService.CurrentVersion}).", "Up to Date", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+        finally
+        {
+            CheckUpdateButton.IsEnabled = true;
+        }
+    }
+
+    private async void InstallAppUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_availableAppUpdate == null || _isUpdatingApp) return;
+
+        if (_isFlashingBatch)
+        {
+            MessageBox.Show(this, "Please wait for active device firmware updates to finish before updating EZFinder.", "Update In Progress", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        _isUpdatingApp = true;
+        InstallAppUpdateButton.IsEnabled = false;
+        InstallAppUpdateButton.Content = "Updating...";
+        CheckUpdateButton.IsEnabled = false;
+        AppUpdateProgressBar.Visibility = Visibility.Visible;
+        AppUpdateProgressBar.Value = 0;
+
+        try
+        {
+            await _appUpdater.DownloadAndInstallUpdateAsync(
+                _availableAppUpdate,
+                (pct, msg) => Dispatcher.BeginInvoke(() =>
+                {
+                    AppUpdateProgressBar.Value = pct;
+                    AppUpdateText.Text = msg;
+                }),
+                CancellationToken.None);
+
+            Log($"Update {_availableAppUpdate.TagName} downloaded and verified. Restarting EZFinder...");
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            _isUpdatingApp = false;
+            InstallAppUpdateButton.IsEnabled = true;
+            InstallAppUpdateButton.Content = "Update & Restart";
+            CheckUpdateButton.IsEnabled = true;
+            AppUpdateProgressBar.Visibility = Visibility.Collapsed;
+            AppUpdateText.Text = $"Update failed: {ex.Message}";
+            Log($"ERROR updating EZFinder: {ex.Message}");
+            MessageBox.Show(this, $"Could not install update: {ex.Message}\n\nYou can also download it manually from GitHub Releases.", "Update Failed", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void AppUpdateNotesButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_availableAppUpdate != null)
+            OpenUrl(_availableAppUpdate.HtmlUrl);
+    }
+
+    private void DismissAppUpdateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isUpdatingApp) return;
+        AppUpdateBanner.Visibility = Visibility.Collapsed;
+    }
 
     private void ToggleLogButton_Click(object sender, RoutedEventArgs e)
     {

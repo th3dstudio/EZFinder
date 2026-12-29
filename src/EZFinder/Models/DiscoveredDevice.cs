@@ -13,7 +13,9 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
     private bool _isFlashing;
     private bool _flashSucceeded;
     private bool _flashFailed;
+    private bool _isUpToDate;
     private string _firmwareVersion = string.Empty;
+    private string _ezHomeVersion = string.Empty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -162,6 +164,64 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
             {
                 _flashFailed = value;
                 OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool IsUpToDate
+    {
+        get => _isUpToDate;
+        set
+        {
+            if (_isUpToDate != value)
+            {
+                _isUpToDate = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string EzHomeVersion
+    {
+        get => _ezHomeVersion;
+        set
+        {
+            if (_ezHomeVersion != value)
+            {
+                _ezHomeVersion = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public void ApplyTargetReleaseVersion(string? releaseVersion)
+    {
+        if (Category != DeviceCategory.EzHome || NeedsAuth || IsMinimal || AutoDetectedTarget == EzHomeTarget.None)
+            return;
+
+        if (IsFlashing)
+            return;
+
+        string targetVer = (releaseVersion ?? string.Empty).Trim().TrimStart('v', 'V');
+        string currentVer = (EzHomeVersion ?? string.Empty).Trim().TrimStart('v', 'V');
+
+        if (!string.IsNullOrWhiteSpace(targetVer) &&
+            !string.IsNullOrWhiteSpace(currentVer) &&
+            currentVer.Equals(targetVer, StringComparison.OrdinalIgnoreCase))
+        {
+            IsUpToDate = true;
+            IsSelected = false;
+            StatusText = $"Up to date ({currentVer})";
+        }
+        else
+        {
+            IsUpToDate = false;
+            IsSelected = !FlashSucceeded;
+            if (!FlashSucceeded)
+            {
+                StatusText = string.IsNullOrWhiteSpace(targetVer)
+                    ? "Ready"
+                    : $"Update available -> {targetVer}";
             }
         }
     }

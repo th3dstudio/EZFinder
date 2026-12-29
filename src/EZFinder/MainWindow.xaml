@@ -23,46 +23,71 @@
         <!-- Top TH3D gradient accent stripe -->
         <Rectangle Grid.Row="0" Fill="{StaticResource Th3dTopBarGradient}"/>
 
-        <!-- Header Bar -->
-        <Border Grid.Row="1" Background="{StaticResource BgMidBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="18,12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+        <!-- Header Bar + Optional Update Banner -->
+        <StackPanel Grid.Row="1">
+            <Border Background="{StaticResource BgMidBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="18,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <!-- Mini vector radar emblem -->
-                    <Border Width="42" Height="42" CornerRadius="10" Background="{StaticResource BgDeepBrush}" BorderBrush="{StaticResource TealBrush}" BorderThickness="1.3" Margin="0,0,12,0">
-                        <Canvas Width="36" Height="36" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Ellipse Canvas.Left="3" Canvas.Top="3" Width="30" Height="30" Stroke="#008b9c" StrokeThickness="2"/>
-                            <Ellipse Canvas.Left="10" Canvas.Top="10" Width="16" Height="16" Stroke="#82cbe1" StrokeThickness="1.2" StrokeDashArray="3,2"/>
-                            <Line X1="18" Y1="18" X2="30" Y2="11" Stroke="#82cbe1" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                            <Ellipse Canvas.Left="14" Canvas.Top="14" Width="8" Height="8" Fill="#0f172a" Stroke="#82cbe1" StrokeThickness="1.8"/>
-                            <Ellipse Canvas.Left="16" Canvas.Top="16" Width="4" Height="4" Fill="#db6c04"/>
-                            <Ellipse Canvas.Left="24" Canvas.Top="8" Width="6" Height="6" Fill="#db6c04"/>
-                        </Canvas>
-                    </Border>
-                    <StackPanel VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="TH3D " FontSize="20" FontWeight="ExtraBold" Foreground="{StaticResource CyanBrush}"/>
-                            <TextBlock Text="EZFINDER" FontSize="20" FontWeight="ExtraBold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                            <Border Margin="10,0,0,0" Padding="8,2" CornerRadius="10" Background="{StaticResource OrangePillBrush}" BorderBrush="{StaticResource OrangeBrush}" BorderThickness="1" VerticalAlignment="Center">
-                                <TextBlock Text="v1.0.0-beta2" FontSize="11" FontWeight="Bold" Foreground="{StaticResource OrangeSoftBrush}"/>
-                            </Border>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- Mini vector radar emblem -->
+                        <Border Width="42" Height="42" CornerRadius="10" Background="{StaticResource BgDeepBrush}" BorderBrush="{StaticResource TealBrush}" BorderThickness="1.3" Margin="0,0,12,0">
+                            <Canvas Width="36" Height="36" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Ellipse Canvas.Left="3" Canvas.Top="3" Width="30" Height="30" Stroke="#008b9c" StrokeThickness="2"/>
+                                <Ellipse Canvas.Left="10" Canvas.Top="10" Width="16" Height="16" Stroke="#82cbe1" StrokeThickness="1.2" StrokeDashArray="3,2"/>
+                                <Line X1="18" Y1="18" X2="30" Y2="11" Stroke="#82cbe1" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Ellipse Canvas.Left="14" Canvas.Top="14" Width="8" Height="8" Fill="#0f172a" Stroke="#82cbe1" StrokeThickness="1.8"/>
+                                <Ellipse Canvas.Left="16" Canvas.Top="16" Width="4" Height="4" Fill="#db6c04"/>
+                                <Ellipse Canvas.Left="24" Canvas.Top="8" Width="6" Height="6" Fill="#db6c04"/>
+                            </Canvas>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="TH3D " FontSize="20" FontWeight="ExtraBold" Foreground="{StaticResource CyanBrush}"/>
+                                <TextBlock Text="EZFINDER" FontSize="20" FontWeight="ExtraBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                <Border Margin="10,0,0,0" Padding="8,2" CornerRadius="10" Background="{StaticResource OrangePillBrush}" BorderBrush="{StaticResource OrangeBrush}" BorderThickness="1" VerticalAlignment="Center">
+                                    <TextBlock Text="V1.0.0" FontSize="11" FontWeight="Bold" Foreground="{StaticResource OrangeSoftBrush}"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="Subnet Scanner &amp; Safe Bulk Firmware Updater for EZHome, OctoPrint (EZPi) &amp; Klipper" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
                         </StackPanel>
-                        <TextBlock Text="Subnet Scanner &amp; Safe Bulk Firmware Updater for EZHome, OctoPrint (EZPi) &amp; Klipper" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
                     </StackPanel>
-                </StackPanel>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="Open Backups" Style="{StaticResource DarkButton}" Margin="0,0,8,0" Click="OpenBackupsButton_Click"/>
-                    <Button Content="EZHome Releases" Style="{StaticResource DarkButton}" Margin="0,0,8,0" Click="OpenEzHomeRepoButton_Click"/>
-                    <Button Content="TH3D Support" Style="{StaticResource DarkButton}" Click="OpenSupportButton_Click"/>
-                </StackPanel>
-            </Grid>
-        </Border>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="CheckUpdateButton" Content="Check Update" Style="{StaticResource DarkButton}" Margin="0,0,8,0" Click="CheckUpdateButton_Click"/>
+                        <Button Content="Open Backups" Style="{StaticResource DarkButton}" Margin="0,0,8,0" Click="OpenBackupsButton_Click"/>
+                        <Button Content="EZHome Releases" Style="{StaticResource DarkButton}" Margin="0,0,8,0" Click="OpenEzHomeRepoButton_Click"/>
+                        <Button Content="TH3D Support" Style="{StaticResource DarkButton}" Click="OpenSupportButton_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Collapsible EZFinder Auto-Update Banner -->
+            <Border x:Name="AppUpdateBanner" Visibility="Collapsed" Background="{StaticResource TealPillBrush}"
+                    BorderBrush="{StaticResource TealBrush}" BorderThickness="0,0,0,1" Padding="18,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="AppUpdateText" Text="Update available" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource CyanBrush}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <ProgressBar Grid.Column="1" x:Name="AppUpdateProgressBar" Height="8" Minimum="0" Maximum="100" Value="0"
+                                 VerticalAlignment="Center" Visibility="Collapsed" Margin="0,0,16,0"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="InstallAppUpdateButton" Content="Update &amp; Restart" Style="{StaticResource OrangeButton}"
+                                Padding="12,5" Margin="0,0,6,0" Click="InstallAppUpdateButton_Click"/>
+                        <Button Content="Release Notes" Style="{StaticResource DarkButton}" Padding="10,5" Margin="0,0,6,0" Click="AppUpdateNotesButton_Click"/>
+                        <Button Content="Dismiss" Style="{StaticResource DarkButton}" Padding="10,5" Click="DismissAppUpdateButton_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
 
         <!-- Row 2: Network Discovery Bar -->
         <Border Grid.Row="2" Background="#161b24" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="18,10">

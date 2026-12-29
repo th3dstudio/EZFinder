@@ -3,12 +3,17 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using EZFinder.Models;
 
 namespace EZFinder.Services;
 
 public sealed class TasmotaEzHomeProbe : IDeviceProbe
 {
+    private static readonly Regex EzHomeFooterVersionRegex = new(
+        @"EZHome\s+v?(\d+\.\d+(?:\.\d+)?(?:-[A-Za-z0-9.]+)?)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private readonly HttpClient _http;
 
     public string Name => "TH3D EZHome / Tasmota";
@@ -47,10 +52,34 @@ public sealed class TasmotaEzHomeProbe : IDeviceProbe
             return null;
 
         var moduleResp = await FetchTasmotaCommandAsync(ipAddress, "Module", options.WebPassword, options.HttpTimeoutMs, ct).ConfigureAwait(false);
-        return ParseTasmotaPayloads(ipAddress, statusResp.Body, moduleResp.Body);
+        var device = ParseTasmotaPayloads(ipAddress, statusResp.Body, moduleResp.Body);
+        if (device != null && device.Category == DeviceCategory.EzHome)
+        {
+            var rootHtml = await FetchRootHtmlAsync(ipAddress, options.WebPassword, Math.Min(options.HttpTimeoutMs, 1500), ct).ConfigureAwait(false);
+            ApplyEzHomeFooterVersion(device, rootHtml);
+        }
+        return device;
     }
 
-    public static DiscoveredDevice? ParseTasmotaPayloads(string ipAddress, string status0Json, string? moduleJson)
+    public static string ExtractEzHomeVersionFromHtml(string? rootHtml)
+    {
+        if (string.IsNullOrWhiteSpace(rootHtml)) return string.Empty;
+        var m = EzHomeFooterVersionRegex.Match(rootHtml);
+        return m.Success ? m.Groups[1].Value : string.Empty;
+    }
+
+    public static void ApplyEzHomeFooterVersion(DiscoveredDevice device, string? rootHtml)
+    {
+        var ezVer = ExtractEzHomeVersionFromHtml(rootHtml);
+        if (string.IsNullOrWhiteSpace(ezVer)) return;
+        device.EzHomeVersion = ezVer;
+        if (!device.FirmwareVersion.StartsWith("EZHome ", StringComparison.OrdinalIgnoreCase))
+        {
+            device.FirmwareVersion = $"EZHome {ezVer} ({device.FirmwareVersion})";
+        }
+    }
+
+    public static DiscoveredDevice? ParseTasmotaPayloads(string ipAddress, string status0Json, string? moduleJson, string? rootHtml = null)
     {
         JsonDocument statusDoc;
         try
@@ -162,6 +191,7 @@ public sealed class TasmotaEzHomeProbe : IDeviceProbe
             };
 
             device.PopulateAvailableTargets();
+            ApplyEzHomeFooterVersion(device, rootHtml);
             return device;
         }
     }
@@ -257,6 +287,28 @@ public sealed class TasmotaEzHomeProbe : IDeviceProbe
             // Ignore malformed module JSON
         }
         return string.Empty;
+    }
+
+    private async Task<string?> FetchRootHtmlAsync(string ip, string webPassword, int timeoutMs, CancellationToken ct)
+    {
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(timeoutMs);
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"http://{ip}/");
+            if (!string.IsNullOrEmpty(webPassword))
+            {
+                var raw = Encoding.UTF8.GetBytes($"admin:{webPassword}");
+                req.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(raw));
+            }
+            using var resp = await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
+            if (!resp.IsSuccessStatusCode) return null;
+            return await resp.Content.ReadAsStringAsync(cts.Token).ConfigureAwait(false);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private async Task<(HttpStatusCode StatusCode, string? Body)> FetchTasmotaCommandAsync(

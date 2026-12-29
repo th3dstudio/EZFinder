@@ -92,4 +92,41 @@ public sealed class TasmotaProbeTests
         Assert.Equal(EzHomeTarget.None, dev.AutoDetectedTarget);
         Assert.False(dev.IsSelected);
     }
+
+    [Fact]
+    public void UpToDateDevice_UncheckedByDefault_OutdatedDevice_CheckedByDefault()
+    {
+        var status = """
+            {"Status":{"Module":1,"FriendlyName":["Lab Plug"],"Topic":"EZPlug_111111"},
+             "StatusFWR":{"Version":"16.1.0(EZHome)","Hardware":"ESP8266EX"}}
+            """;
+        var module = """{"Module":{"1":"EZPlug+ V1"}}""";
+
+        var upToDateHtml = "<a href='https://github.com/th3dstudio/EZHome'>EZHome 5.0.0 by TH3D Studio LLC | Tasmota 16.1.0 Based</a>";
+        var betaHtml = "<a href='https://github.com/th3dstudio/EZHome'>EZHome 5.0.0-beta3 by TH3D Studio LLC | Tasmota 16.1.0 Based</a>";
+
+        Assert.Equal("5.0.0", TasmotaEzHomeProbe.ExtractEzHomeVersionFromHtml(upToDateHtml));
+        Assert.Equal("5.0.0-beta3", TasmotaEzHomeProbe.ExtractEzHomeVersionFromHtml(betaHtml));
+        Assert.Equal("5.0.0", FirmwareReleaseInfo.ExtractNormalizedVersion("TH3D EZHome V5.0.0", "V5.0.0"));
+        Assert.Equal("5.0.0-beta3", FirmwareReleaseInfo.ExtractNormalizedVersion("EZHome 5.0.0-beta3 (BETA - TESTING ONLY)", "beta"));
+
+        var devCurrent = TasmotaEzHomeProbe.ParseTasmotaPayloads("192.168.1.60", status, module, upToDateHtml);
+        Assert.NotNull(devCurrent);
+        devCurrent.ApplyTargetReleaseVersion("5.0.0");
+        Assert.True(devCurrent.IsUpToDate);
+        Assert.False(devCurrent.IsSelected);
+        Assert.Contains("Up to date", devCurrent.StatusText);
+
+        var devBeta = TasmotaEzHomeProbe.ParseTasmotaPayloads("192.168.1.61", status, module, betaHtml);
+        Assert.NotNull(devBeta);
+        devBeta.ApplyTargetReleaseVersion("5.0.0");
+        Assert.False(devBeta.IsUpToDate);
+        Assert.True(devBeta.IsSelected);
+
+        var devLegacy = TasmotaEzHomeProbe.ParseTasmotaPayloads("192.168.1.62", status, module, null);
+        Assert.NotNull(devLegacy);
+        devLegacy.ApplyTargetReleaseVersion("5.0.0");
+        Assert.False(devLegacy.IsUpToDate);
+        Assert.True(devLegacy.IsSelected);
+    }
 }

@@ -26,7 +26,9 @@
 - **Multi-device discovery:** Finds TH3D EZHome plugs/bulbs, OctoPrint/EZPi servers, and Klipper hosts in seconds using parallel async probes.
 - **One-click actions:** Open Web UI, copy IP address, or launch SSH directly for OctoPrint/EZPi and Klipper hosts.
 - **Live firmware fetching:** Pulls official **[TH3D EZHome](https://github.com/th3dstudio/EZHome)** firmware directly from GitHub Releases (**Stable** or **Beta (Testing)**), or load binaries from a local folder.
-- **Bulk flashing with pacing:** Update 1 to 4 EZHome devices at a time (default 2) with live per-device progress bars, phase labels, overall batch progress, and an activity log.
+- **Smart up-to-date detection:** Reads each EZHome device's version and leaves devices already running the selected release unchecked by default (manual re-flash still available).
+- **Automatic self-update:** Checks `th3dstudio/EZFinder` GitHub Releases on startup and updates `EZFinder.exe` in place with one click (**Update & Restart**), verifying the executable header and size before replacing it.
+- **Bulk flashing with pacing:** Update 1 to 4 EZHome devices at a time (default 2) with live per-device progress bars, phase labels, overall batch progress, a graceful **Cancel Remaining** button, and an activity log.
 - **Optional 5.0 Wi-Fi tuning:** Applies TH3D's rock-solid Wi-Fi settings (`WifiPower 200`, `SetOption127 1`, `SetOption41 30`, `SetOption56 1`, `SetOption57 1`) after flashing without wiping your user configuration.
 
 ---
