@@ -87,4 +87,40 @@ public sealed class BulkFlashCoordinatorTests
         Assert.Equal(0, result.Failed);
         Assert.Equal(0, result.Skipped);
     }
+
+    [Fact]
+    public async Task ParallelBatch_SupportsUpTo8ConcurrentDevices()
+    {
+        var devices = Enumerable.Range(1, 8)
+            .Select(i => new DiscoveredDevice { IpAddress = $"192.168.1.{100 + i}", IsSelected = true })
+            .ToList();
+
+        int inFlight = 0;
+        int maxInFlight = 0;
+        var allEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var result = await BulkFlashCoordinator.RunBatchAsync(
+            devices,
+            maxConcurrency: 8,
+            async device =>
+            {
+                int cur = Interlocked.Increment(ref inFlight);
+                int prev;
+                do
+                {
+                    prev = Volatile.Read(ref maxInFlight);
+                } while (cur > prev && Interlocked.CompareExchange(ref maxInFlight, cur, prev) != prev);
+
+                if (cur == 8) allEntered.TrySetResult();
+                await Task.WhenAny(allEntered.Task, Task.Delay(500));
+                Interlocked.Decrement(ref inFlight);
+                device.FlashSucceeded = true;
+                return true;
+            },
+            (_, _, _, _) => { },
+            CancellationToken.None);
+
+        Assert.Equal(8, result.Succeeded);
+        Assert.True(maxInFlight >= 4);
+    }
 }

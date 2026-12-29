@@ -53,4 +53,46 @@ public sealed class FirmwareValidatorAndReleaseTests
         Assert.True(beta.Assets.ContainsKey("EZHome-minimal.bin.gz"));
         Assert.True(beta.Assets.ContainsKey("EZPlugV2.bin"));
     }
+
+    [Fact]
+    public async Task EnsureAssetDownloadedAsync_Handles8ConcurrentDownloadsWithoutFileLock()
+    {
+        var svc = new GitHubFirmwareService();
+        var release = await svc.ResolveReleaseAsync(FirmwareChannel.GitHubStable, null, CancellationToken.None);
+
+        var tempDir = Path.Combine(Path.GetTempPath(), "ezfinder_conc_test_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var srcAsset = release.Assets["EZPlugPlus.bin.gz"];
+            var isolatedRelease = new FirmwareReleaseInfo
+            {
+                Channel = release.Channel,
+                TagName = release.TagName,
+                ReleaseName = release.ReleaseName,
+                IsPreRelease = true, // Force download path even if previously cached
+                SourceDirectory = tempDir
+            };
+            isolatedRelease.Assets["EZPlugPlus.bin.gz"] = new FirmwareAssetInfo
+            {
+                FileName = "EZPlugPlus.bin.gz",
+                DownloadUrl = srcAsset.DownloadUrl,
+                SizeBytes = srcAsset.SizeBytes,
+                LocalPath = Path.Combine(tempDir, "EZPlugPlus.bin.gz")
+            };
+
+            var tasks = Enumerable.Range(0, 8)
+                .Select(_ => svc.EnsureAssetDownloadedAsync(isolatedRelease, "EZPlugPlus.bin.gz", null, CancellationToken.None))
+                .ToArray();
+
+            var paths = await Task.WhenAll(tasks);
+            Assert.All(paths, p => Assert.True(File.Exists(p)));
+            Assert.All(paths, p => Assert.Equal(srcAsset.SizeBytes, new FileInfo(p).Length));
+            Assert.Empty(Directory.GetFiles(tempDir, "*.tmp"));
+        }
+        finally
+        {
+            try { Directory.Delete(tempDir, true); } catch { }
+        }
+    }
 }

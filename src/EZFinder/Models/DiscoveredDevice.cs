@@ -76,6 +76,18 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
         }
     }
 
+    public string SubtitleText =>
+        string.IsNullOrWhiteSpace(Hostname) || Hostname.Equals(IpAddress, StringComparison.OrdinalIgnoreCase)
+            ? IpAddress
+            : $"{IpAddress}  -  {Hostname}";
+
+    public string TargetFileTooltip =>
+        SelectedTarget == EzHomeTarget.None
+            ? "This device will be skipped."
+            : $"Will flash {SelectedTarget.GetAssetFileName()}";
+
+    public bool ShowProgressBar => IsFlashing || FlashSucceeded || FlashFailed || ProgressPercent > 0;
+
     public EzHomeTarget SelectedTarget
     {
         get => _selectedTarget;
@@ -86,6 +98,7 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
                 _selectedTarget = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(IsManuallyOverridden));
+                OnPropertyChanged(nameof(TargetFileTooltip));
             }
         }
     }
@@ -125,6 +138,7 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
             {
                 _progressPercent = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(ShowProgressBar));
             }
         }
     }
@@ -138,6 +152,7 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
             {
                 _isFlashing = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(ShowProgressBar));
             }
         }
     }
@@ -151,6 +166,7 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
             {
                 _flashSucceeded = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(ShowProgressBar));
             }
         }
     }
@@ -164,6 +180,7 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
             {
                 _flashFailed = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(ShowProgressBar));
             }
         }
     }
@@ -229,18 +246,18 @@ public sealed class DiscoveredDevice : INotifyPropertyChanged
     public void PopulateAvailableTargets()
     {
         AvailableTargets.Clear();
-        AvailableTargets.Add(new TargetOption(EzHomeTarget.None, "Skip / None"));
+        AvailableTargets.Add(new TargetOption(EzHomeTarget.None, EzHomeTarget.None.GetShortLabel()));
 
         var upper = ChipFamily.ToUpperInvariant();
         if (upper.Contains("ESP8266") || upper.Contains("ESP8285"))
         {
-            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZPlug, EzHomeTarget.EZPlug.GetDisplayName()));
-            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZPlugPlus, EzHomeTarget.EZPlugPlus.GetDisplayName()));
-            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZBulb, EzHomeTarget.EZBulb.GetDisplayName()));
+            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZPlug, EzHomeTarget.EZPlug.GetShortLabel()));
+            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZPlugPlus, EzHomeTarget.EZPlugPlus.GetShortLabel()));
+            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZBulb, EzHomeTarget.EZBulb.GetShortLabel()));
         }
         else if (upper.Contains("ESP32"))
         {
-            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZPlugV2, EzHomeTarget.EZPlugV2.GetDisplayName()));
+            AvailableTargets.Add(new TargetOption(EzHomeTarget.EZPlugV2, EzHomeTarget.EZPlugV2.GetShortLabel()));
         }
     }
 

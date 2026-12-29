@@ -1,9 +1,9 @@
 <Window x:Class="EZFinder.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="TH3D EZFinder - Network Scanner &amp; EZHome Bulk Updater"
-        Width="1280" Height="790"
-        MinWidth="1040" MinHeight="640"
+        Title="TH3D EZFinder - Network Scanner &amp; EZHome Updater"
+        Width="1260" Height="780"
+        MinWidth="1020" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         Icon="Assets/ezfinder.ico"
         Background="{StaticResource BgDarkBrush}"
@@ -23,9 +23,9 @@
         <!-- Top TH3D gradient accent stripe -->
         <Rectangle Grid.Row="0" Fill="{StaticResource Th3dTopBarGradient}"/>
 
-        <!-- Header Bar + Optional Update Banner -->
+        <!-- Row 1: Branded Header + Collapsible App Update Banner -->
         <StackPanel Grid.Row="1">
-            <Border Background="{StaticResource BgMidBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="18,12">
+            <Border Background="{StaticResource BgMidBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,13">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -35,7 +35,7 @@
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- Mini vector radar emblem -->
-                        <Border Width="42" Height="42" CornerRadius="10" Background="{StaticResource BgDeepBrush}" BorderBrush="{StaticResource TealBrush}" BorderThickness="1.3" Margin="0,0,12,0">
+                        <Border Width="42" Height="42" CornerRadius="10" Background="{StaticResource BgDeepBrush}" BorderBrush="{StaticResource TealBrush}" BorderThickness="1.3" Margin="0,0,13,0">
                             <Canvas Width="36" Height="36" HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Ellipse Canvas.Left="3" Canvas.Top="3" Width="30" Height="30" Stroke="#008b9c" StrokeThickness="2"/>
                                 <Ellipse Canvas.Left="10" Canvas.Top="10" Width="16" Height="16" Stroke="#82cbe1" StrokeThickness="1.2" StrokeDashArray="3,2"/>
@@ -50,25 +50,23 @@
                                 <TextBlock Text="TH3D " FontSize="20" FontWeight="ExtraBold" Foreground="{StaticResource CyanBrush}"/>
                                 <TextBlock Text="EZFINDER" FontSize="20" FontWeight="ExtraBold" Foreground="{StaticResource TextPrimaryBrush}"/>
                                 <Border Margin="10,0,0,0" Padding="8,2" CornerRadius="10" Background="{StaticResource OrangePillBrush}" BorderBrush="{StaticResource OrangeBrush}" BorderThickness="1" VerticalAlignment="Center">
-                                    <TextBlock Text="V1.0.0" FontSize="11" FontWeight="Bold" Foreground="{StaticResource OrangeSoftBrush}"/>
+                                    <TextBlock Text="V1.0.1" FontSize="11" FontWeight="Bold" Foreground="{StaticResource OrangeSoftBrush}"/>
                                 </Border>
                             </StackPanel>
-                            <TextBlock Text="Subnet Scanner &amp; Safe Bulk Firmware Updater for EZHome, OctoPrint (EZPi) &amp; Klipper" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
+                            <TextBlock Text="Find &amp; update TH3D EZHome plugs/bulbs, OctoPrint (EZPi), and Klipper printers" FontSize="12" Foreground="{StaticResource TextMutedBrush}"/>
                         </StackPanel>
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="CheckUpdateButton" Content="Check Update" Style="{StaticResource DarkButton}" Margin="0,0,8,0" Click="CheckUpdateButton_Click"/>
-                        <Button Content="Open Backups" Style="{StaticResource DarkButton}" Margin="0,0,8,0" Click="OpenBackupsButton_Click"/>
-                        <Button Content="EZHome Releases" Style="{StaticResource DarkButton}" Margin="0,0,8,0" Click="OpenEzHomeRepoButton_Click"/>
-                        <Button Content="TH3D Support" Style="{StaticResource DarkButton}" Click="OpenSupportButton_Click"/>
+                        <Button Content="Support" Style="{StaticResource DarkButton}" Click="OpenSupportButton_Click"/>
                     </StackPanel>
                 </Grid>
             </Border>
 
             <!-- Collapsible EZFinder Auto-Update Banner -->
             <Border x:Name="AppUpdateBanner" Visibility="Collapsed" Background="{StaticResource TealPillBrush}"
-                    BorderBrush="{StaticResource TealBrush}" BorderThickness="0,0,0,1" Padding="18,8">
+                    BorderBrush="{StaticResource TealBrush}" BorderThickness="0,0,0,1" Padding="20,9">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -89,94 +87,104 @@
             </Border>
         </StackPanel>
 
-        <!-- Row 2: Network Discovery Bar -->
-        <Border Grid.Row="2" Background="#161b24" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="18,10">
+        <!-- Row 2: Simple Main Action Bar (Step 1: Scan  |  Step 2: Update) -->
+        <Border Grid.Row="2" Background="#161b24" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,12">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <TextBlock Text="SUBNET" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <ComboBox x:Name="SubnetComboBox" Width="215" Margin="0,0,6,0" SelectionChanged="SubnetComboBox_SelectionChanged"/>
-                    <TextBox x:Name="SubnetTextBox" Width="175" ToolTip="CIDR (192.168.1.0/24), range (192.168.1.1-192.168.1.254), or single IP"/>
+                <!-- Left: Network Picker + Scan -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="NETWORK" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="SubnetComboBox" Width="260" Margin="0,0,8,0"
+                              DisplayMemberPath="Label"
+                              SelectionChanged="SubnetComboBox_SelectionChanged"/>
+                    <Button x:Name="ScanButton" Content="Scan Network" Style="{StaticResource TealButton}" Padding="16,7" Click="ScanButton_Click"/>
+                    <Button x:Name="StopScanButton" Content="Stop" Style="{StaticResource DangerButton}" Padding="12,7" Margin="8,0,0,0" Visibility="Collapsed" Click="StopScanButton_Click"/>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
-                    <TextBlock Text="WEB PASS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <PasswordBox x:Name="WebPasswordBox" Width="115" ToolTip="Optional Tasmota web admin password (username: admin)"/>
+                <!-- Center: Category Filter Pills -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <ToggleButton x:Name="FilterAllButton" Content="All (0)" Style="{StaticResource FilterPillButton}" IsChecked="True" Margin="0,0,6,0" Click="FilterButton_Click"/>
+                    <ToggleButton x:Name="FilterEzHomeButton" Content="EZHome (0)" Style="{StaticResource FilterPillButton}" Margin="0,0,6,0" Click="FilterButton_Click"/>
+                    <ToggleButton x:Name="FilterOctoButton" Content="OctoPrint (0)" Style="{StaticResource FilterPillButton}" Margin="0,0,6,0" Click="FilterButton_Click"/>
+                    <ToggleButton x:Name="FilterKlipperButton" Content="Klipper (0)" Style="{StaticResource FilterPillButton}" Click="FilterButton_Click"/>
                 </StackPanel>
 
+                <!-- Right: Settings Toggle + Update CTA -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="ScanButton" Content="Scan Network" Style="{StaticResource TealButton}" Width="120" Margin="0,0,8,0" Click="ScanButton_Click"/>
-                    <Button x:Name="StopScanButton" Content="Stop" Style="{StaticResource DarkButton}" Width="64" IsEnabled="False" Click="StopScanButton_Click"/>
+                    <ToggleButton x:Name="AdvancedToggleButton" Content="Advanced" Style="{StaticResource FilterPillButton}" Margin="0,0,8,0" Click="AdvancedToggleButton_Click"/>
+                    <Button x:Name="CancelFlashButton" Content="Cancel Remaining" Style="{StaticResource DangerButton}" Padding="12,7" Margin="0,0,8,0" Visibility="Collapsed" Click="CancelFlashButton_Click"/>
+                    <Button x:Name="FlashSelectedButton" Content="Update Selected (0)" Style="{StaticResource OrangeButton}" Padding="16,7" Click="FlashSelectedButton_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Row 3: Collapsible Advanced Settings Drawer -->
+        <Border x:Name="AdvancedPanel" Grid.Row="3" Visibility="Collapsed"
+                Background="{StaticResource BgMidBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="20,12">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel Margin="0,4,18,4">
+                    <TextBlock Text="CUSTOM NETWORK / RANGE" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="SubnetTextBox" Width="190" ToolTip="CIDR (192.168.1.0/24), range (192.168.1.1-192.168.1.254), or single IP"/>
                 </StackPanel>
 
-                <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                    <ToggleButton x:Name="FilterAllButton" Content="All (0)" Style="{StaticResource FilterPillButton}" IsChecked="True" Margin="0,0,5,0" Click="FilterButton_Click"/>
-                    <ToggleButton x:Name="FilterEzHomeButton" Content="EZHome (0)" Style="{StaticResource FilterPillButton}" Margin="0,0,5,0" Click="FilterButton_Click"/>
-                    <ToggleButton x:Name="FilterOctoButton" Content="OctoPrint (0)" Style="{StaticResource FilterPillButton}" Margin="0,0,5,0" Click="FilterButton_Click"/>
-                    <ToggleButton x:Name="FilterKlipperButton" Content="Klipper (0)" Style="{StaticResource FilterPillButton}" Margin="0,0,10,0" Click="FilterButton_Click"/>
+                <StackPanel Margin="0,4,18,4">
+                    <TextBlock Text="FIRMWARE SOURCE" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox x:Name="ChannelComboBox" Width="175" SelectionChanged="ChannelComboBox_SelectionChanged">
+                            <ComboBoxItem Content="GitHub Stable" Tag="Stable" IsSelected="True"/>
+                            <ComboBoxItem Content="GitHub Beta (Testing)" Tag="Beta"/>
+                            <ComboBoxItem Content="Local Folder..." Tag="Local"/>
+                        </ComboBox>
+                        <Button x:Name="BrowseFolderButton" Content="Browse" Style="{StaticResource DarkButton}" Margin="6,0,0,0" Padding="10,4" Visibility="Collapsed" Click="BrowseFolderButton_Click"/>
+                        <Button x:Name="RefreshReleaseButton" Content="Refresh" Style="{StaticResource DarkButton}" Margin="6,0,0,0" Padding="10,4" Click="RefreshReleaseButton_Click"/>
+                        <Border Margin="8,0,0,0" Padding="9,4" CornerRadius="6" Background="{StaticResource TealPillBrush}" BorderBrush="{StaticResource TealBrush}" BorderThickness="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="ReleaseBadgeText" Text="Loading..." FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource CyanBrush}"/>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Margin="0,4,18,4">
+                    <TextBlock Text="UPDATE AT ONCE" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="ConcurrencyComboBox" Width="76">
+                        <ComboBoxItem Content="1" Tag="1"/>
+                        <ComboBoxItem Content="2" Tag="2"/>
+                        <ComboBoxItem Content="4" Tag="4" IsSelected="True"/>
+                        <ComboBoxItem Content="6" Tag="6"/>
+                        <ComboBoxItem Content="8" Tag="8"/>
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Margin="0,4,18,4">
+                    <TextBlock Text="TASMOTA WEB PASSWORD" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                    <PasswordBox x:Name="WebPasswordBox" Width="135" ToolTip="Optional Tasmota web admin password (username: admin)"/>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,4,18,8">
+                    <CheckBox x:Name="WifiTuningCheck" Content="Apply 5.0 Wi-Fi Tuning" IsChecked="True" Margin="0,0,14,0"
+                              ToolTip="Runs Backlog WifiPower 200; SetOption127 1; SetOption41 30; SetOption56 1; SetOption57 1 after update"/>
                     <CheckBox x:Name="ShowOtherTasmotaCheck" Content="Show Other Tasmota" Checked="ShowOtherTasmotaCheck_Changed" Unchecked="ShowOtherTasmotaCheck_Changed"/>
                 </StackPanel>
-            </Grid>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,4,0,4">
+                    <Button Content="Select Outdated" Style="{StaticResource DarkButton}" Padding="10,5" Margin="0,0,6,0" Click="SelectAllEzHomeButton_Click"/>
+                    <Button Content="Clear Selection" Style="{StaticResource DarkButton}" Padding="10,5" Margin="0,0,6,0" Click="ClearSelectionButton_Click"/>
+                    <Button Content="Backups Folder" Style="{StaticResource DarkButton}" Padding="10,5" Margin="0,0,6,0" Click="OpenBackupsButton_Click"/>
+                    <Button Content="EZHome Releases" Style="{StaticResource DarkButton}" Padding="10,5" Click="OpenEzHomeRepoButton_Click"/>
+                </StackPanel>
+            </WrapPanel>
         </Border>
 
-        <!-- Row 3: EZHome Bulk Firmware Update Bar -->
-        <Border Grid.Row="3" Background="{StaticResource BgMidBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,0,0,1" Padding="18,10">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
-                    <TextBlock Text="FIRMWARE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <ComboBox x:Name="ChannelComboBox" Width="178" SelectionChanged="ChannelComboBox_SelectionChanged">
-                        <ComboBoxItem Content="GitHub Stable" Tag="Stable" IsSelected="True"/>
-                        <ComboBoxItem Content="GitHub Beta (Testing)" Tag="Beta"/>
-                        <ComboBoxItem Content="Local Folder..." Tag="Local"/>
-                    </ComboBox>
-                    <Button x:Name="BrowseFolderButton" Content="Browse" Style="{StaticResource DarkButton}" Margin="6,0,0,0" Visibility="Collapsed" Click="BrowseFolderButton_Click"/>
-                    <Border x:Name="ReleaseBadge" Margin="8,0,0,0" Padding="9,4" CornerRadius="6" Background="{StaticResource TealPillBrush}" BorderBrush="{StaticResource TealBrush}" BorderThickness="1">
-                        <TextBlock x:Name="ReleaseBadgeText" Text="Not loaded" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource CyanBrush}"/>
-                    </Border>
-                    <Button x:Name="RefreshReleaseButton" Content="Refresh" Style="{StaticResource DarkButton}" Margin="6,0,0,0" Click="RefreshReleaseButton_Click"/>
-                </StackPanel>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="PARALLEL" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                    <ComboBox x:Name="ConcurrencyComboBox" Width="54" Margin="0,0,14,0">
-                        <ComboBoxItem Content="1" Tag="1"/>
-                        <ComboBoxItem Content="2" Tag="2" IsSelected="True"/>
-                        <ComboBoxItem Content="3" Tag="3"/>
-                        <ComboBoxItem Content="4" Tag="4"/>
-                    </ComboBox>
-                    <CheckBox x:Name="WifiTuningCheck" Content="Apply 5.0 Wi-Fi Tuning" IsChecked="True"
-                              ToolTip="Runs Backlog WifiPower 200; SetOption127 1; SetOption41 30; SetOption56 1; SetOption57 1 after update (preserves user config)"/>
-                </StackPanel>
-
-                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="Select All EZHome" Style="{StaticResource DarkButton}" Margin="0,0,6,0" Click="SelectAllEzHomeButton_Click"/>
-                    <Button Content="Clear" Style="{StaticResource DarkButton}" Margin="0,0,10,0" Click="ClearSelectionButton_Click"/>
-                    <Button x:Name="CancelFlashButton" Content="Cancel Remaining" Style="{StaticResource DangerButton}" Padding="12,7" Margin="0,0,8,0" Visibility="Collapsed" Click="CancelFlashButton_Click"/>
-                    <Button x:Name="FlashSelectedButton" Content="Review &amp; Flash Selected (0)" Style="{StaticResource OrangeButton}" Padding="14,7" Click="FlashSelectedButton_Click"/>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- Row 4: Devices DataGrid -->
-        <Grid Grid.Row="4" Margin="14,10,14,8">
+        <!-- Row 4: Clean, Spacious Devices Table -->
+        <Grid Grid.Row="4" Margin="18,12,18,10">
             <DataGrid x:Name="DevicesGrid" MouseDoubleClick="DevicesGrid_MouseDoubleClick">
                 <DataGrid.Columns>
                     <!-- Checkbox -->
-                    <DataGridTemplateColumn Header="" Width="38">
+                    <DataGridTemplateColumn Header="" Width="42">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -187,47 +195,69 @@
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <!-- Category pill -->
-                    <DataGridTemplateColumn Header="TYPE" Width="88">
+                    <!-- Device Name + IP/Host stacked -->
+                    <DataGridTemplateColumn Header="DEVICE" Width="210">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Border CornerRadius="10" Padding="7,2" HorizontalAlignment="Center"
-                                        BorderThickness="1">
-                                    <Border.Style>
-                                        <Style TargetType="Border">
-                                            <Setter Property="Background" Value="{StaticResource ControlBrush}"/>
-                                            <Setter Property="BorderBrush" Value="{StaticResource BorderBrushDark}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Category}" Value="EzHome">
-                                                    <Setter Property="Background" Value="{StaticResource TealPillBrush}"/>
-                                                    <Setter Property="BorderBrush" Value="{StaticResource TealBrush}"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Category}" Value="OctoPrint">
-                                                    <Setter Property="Background" Value="{StaticResource OrangePillBrush}"/>
-                                                    <Setter Property="BorderBrush" Value="{StaticResource OrangeBrush}"/>
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding Category}" Value="Klipper">
-                                                    <Setter Property="Background" Value="#14291c"/>
-                                                    <Setter Property="BorderBrush" Value="{StaticResource GreenBrush}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Border.Style>
-                                    <TextBlock Text="{Binding CategoryLabel}" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding SubtitleText}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <DataGridTextColumn Header="MODEL" Binding="{Binding DetectedModel}" Width="140" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="NAME / HOST" Binding="{Binding DisplayName}" Width="155" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="IP ADDRESS" Binding="{Binding IpAddress}" Width="115" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="CHIP / HOST" Binding="{Binding ChipFamily}" Width="88" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="VERSION" Binding="{Binding FirmwareVersion}" Width="115" IsReadOnly="True"/>
-                    <DataGridTextColumn Header="SIGNAL / STATE" Binding="{Binding SignalOrState}" Width="115" IsReadOnly="True"/>
+                    <!-- Type Pill + Model + Chip stacked -->
+                    <DataGridTemplateColumn Header="PRODUCT" Width="190">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border CornerRadius="8" Padding="6,1" Margin="0,0,7,0" BorderThickness="1">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{StaticResource ControlBrush}"/>
+                                                    <Setter Property="BorderBrush" Value="{StaticResource BorderBrushDark}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Category}" Value="EzHome">
+                                                            <Setter Property="Background" Value="{StaticResource TealPillBrush}"/>
+                                                            <Setter Property="BorderBrush" Value="{StaticResource TealBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Category}" Value="OctoPrint">
+                                                            <Setter Property="Background" Value="{StaticResource OrangePillBrush}"/>
+                                                            <Setter Property="BorderBrush" Value="{StaticResource OrangeBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Category}" Value="Klipper">
+                                                            <Setter Property="Background" Value="#14291c"/>
+                                                            <Setter Property="BorderBrush" Value="{StaticResource GreenBrush}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding CategoryLabel}" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding DetectedModel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextBodyBrush}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding ChipFamily}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,1,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
 
-                    <!-- Architecture-locked Target Firmware ComboBox -->
-                    <DataGridTemplateColumn Header="TARGET FIRMWARE" Width="195">
+                    <!-- Current Firmware + Signal/State stacked -->
+                    <DataGridTemplateColumn Header="CURRENT FIRMWARE" Width="195">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding FirmwareVersion}" FontSize="12" Foreground="{StaticResource TextBodyBrush}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding SignalOrState}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- Short, non-clipped Target Firmware ComboBox -->
+                    <DataGridTemplateColumn Header="UPDATE TO" Width="135">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <ComboBox ItemsSource="{Binding AvailableTargets}"
@@ -235,18 +265,41 @@
                                           SelectedValuePath="Target"
                                           SelectedValue="{Binding SelectedTarget, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                           IsEnabled="{Binding CanFlash}"
+                                          ToolTip="{Binding TargetFileTooltip}"
                                           Visibility="{Binding CanFlash, Converter={StaticResource BooleanToVisibilityConverter}}"
                                           SelectionChanged="TargetComboBox_SelectionChanged"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
-                    <!-- Live Progress + Status -->
-                    <DataGridTemplateColumn Header="STATUS / PROGRESS" Width="*">
+                    <!-- Live Status + ProgressBar -->
+                    <DataGridTemplateColumn Header="STATUS" Width="*">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <StackPanel VerticalAlignment="Center" Margin="2,0">
-                                    <ProgressBar Value="{Binding ProgressPercent}" Minimum="0" Maximum="100" Height="7">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding StatusText}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource TextBodyBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsUpToDate}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource GreenBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding FlashSucceeded}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource GreenBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding FlashFailed}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource RedBrush}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsFlashing}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource CyanBrush}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <ProgressBar Value="{Binding ProgressPercent}" Minimum="0" Maximum="100" Height="6" Margin="0,4,0,0"
+                                                 Visibility="{Binding ShowProgressBar, Converter={StaticResource BooleanToVisibilityConverter}}">
                                         <ProgressBar.Style>
                                             <Style TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
                                                 <Style.Triggers>
@@ -260,18 +313,17 @@
                                             </Style>
                                         </ProgressBar.Style>
                                     </ProgressBar>
-                                    <TextBlock Text="{Binding StatusText}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                                 </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
 
                     <!-- Quick Actions -->
-                    <DataGridTemplateColumn Header="ACTIONS" Width="155">
+                    <DataGridTemplateColumn Header="ACTIONS" Width="175">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Button Content="Web UI" Style="{StaticResource RowActionButton}" Tag="{Binding}" Click="OpenWebUiButton_Click"/>
+                                    <Button Content="Open Web" Style="{StaticResource RowActionButton}" Tag="{Binding}" Click="OpenWebUiButton_Click"/>
                                     <Button Content="Copy IP" Style="{StaticResource RowActionButton}" Tag="{Binding}" Click="CopyIpButton_Click"/>
                                     <Button Content="SSH" Style="{StaticResource RowActionButton}" Tag="{Binding}"
                                             Visibility="{Binding CanSsh, Converter={StaticResource BooleanToVisibilityConverter}}"
@@ -283,29 +335,37 @@
                 </DataGrid.Columns>
             </DataGrid>
 
-            <!-- Empty state overlay -->
-            <TextBlock x:Name="EmptyStateText"
-                       Text="Click 'Scan Network' to discover TH3D EZHome, OctoPrint (EZPi), and Klipper devices on your subnet."
-                       FontSize="14" Foreground="{StaticResource TextMutedBrush}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            <!-- Friendly Guided Empty State -->
+            <Border x:Name="EmptyStatePanel" Background="{StaticResource BgMidBrush}" BorderBrush="{StaticResource BorderBrushDark}"
+                    BorderThickness="1" CornerRadius="12" Padding="34,26" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                <StackPanel HorizontalAlignment="Center" MaxWidth="520">
+                    <TextBlock Text="Ready to scan your network" FontSize="19" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                    <TextBlock Text="1. Choose your network in the bar above and click Scan Network." FontSize="13.5" Foreground="{StaticResource TextBodyBrush}" HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                    <TextBlock Text="2. Check any TH3D EZHome devices that need an update and click Update Selected." FontSize="13.5" Foreground="{StaticResource TextBodyBrush}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                    <TextBlock Text="Already up-to-date devices are unchecked automatically. OctoPrint (EZPi) and Klipper printers appear here too for one-click Web UI and SSH access."
+                               FontSize="12" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" TextAlignment="Center"/>
+                </StackPanel>
+            </Border>
         </Grid>
 
-        <!-- Row 5: Overall Progress Bar -->
-        <Border Grid.Row="5" Background="{StaticResource BgMidBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,1,0,1" Padding="18,8">
+        <!-- Row 5: Clean Bottom Status Bar -->
+        <Border Grid.Row="5" Background="{StaticResource BgMidBrush}" BorderBrush="{StaticResource BorderBrushDark}" BorderThickness="0,1,0,1" Padding="20,9">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="OverallStatusText" Text="Ready" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,14,0" VerticalAlignment="Center"/>
-                <ProgressBar Grid.Column="1" x:Name="OverallProgressBar" Height="10" Minimum="0" Maximum="100" Value="0" VerticalAlignment="Center"/>
-                <ToggleButton Grid.Column="2" x:Name="ToggleLogButton" Content="Activity Log" Style="{StaticResource FilterPillButton}" IsChecked="True" Margin="14,0,0,0" Click="ToggleLogButton_Click"/>
+                <TextBlock x:Name="OverallStatusText" Text="Ready" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,16,0" VerticalAlignment="Center"/>
+                <ProgressBar Grid.Column="1" x:Name="OverallProgressBar" Height="9" Minimum="0" Maximum="100" Value="0" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" x:Name="ReleaseSummaryFooter" Text="" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="16,0,12,0" VerticalAlignment="Center"/>
+                <ToggleButton Grid.Column="3" x:Name="ToggleLogButton" Content="Show Log" Style="{StaticResource FilterPillButton}" IsChecked="False" Click="ToggleLogButton_Click"/>
             </Grid>
         </Border>
 
-        <!-- Row 6: Live Activity Log -->
-        <Border x:Name="LogPanel" Grid.Row="6" Background="{StaticResource BgDeepBrush}" Padding="14,8" Height="135">
+        <!-- Row 6: Collapsible Technical Activity Log (hidden by default) -->
+        <Border x:Name="LogPanel" Grid.Row="6" Visibility="Collapsed" Background="{StaticResource BgDeepBrush}" Padding="16,8" Height="150">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>

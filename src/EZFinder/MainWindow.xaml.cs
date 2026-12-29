@@ -44,7 +44,7 @@ public partial class MainWindow : Window
 
         LoadLocalSubnets();
         Directory.CreateDirectory(TasmotaFlasherService.GetDefaultBackupDirectory());
-        Log($"TH3D EZFinder V1.0.0 ready. Backups folder: {TasmotaFlasherService.GetDefaultBackupDirectory()}");
+        Log($"TH3D EZFinder V1.0.1 ready. Backups folder: {TasmotaFlasherService.GetDefaultBackupDirectory()}");
 
         _initializing = false;
         Loaded += async (_, _) =>
@@ -99,10 +99,10 @@ public partial class MainWindow : Window
         FilterEzHomeButton.Content = $"EZHome ({ezCount})";
         FilterOctoButton.Content = $"OctoPrint ({octoCount})";
         FilterKlipperButton.Content = $"Klipper ({klipperCount})";
-        FlashSelectedButton.Content = $"Review & Flash Selected ({selectedCount})";
+        FlashSelectedButton.Content = $"Update Selected ({selectedCount})";
         FlashSelectedButton.IsEnabled = !_isFlashingBatch && selectedCount > 0 && _currentRelease != null;
 
-        EmptyStateText.Visibility = totalVisible == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyStatePanel.Visibility = totalVisible == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private FirmwareChannel GetSelectedChannel()
@@ -139,6 +139,7 @@ public partial class MainWindow : Window
             var release = await _firmwareService.ResolveReleaseAsync(channel, _localFolder, CancellationToken.None);
             _currentRelease = release;
             ReleaseBadgeText.Text = release.SummaryLabel;
+            ReleaseSummaryFooter.Text = $"Target: {release.SummaryLabel}";
             foreach (var d in _allDevices.Where(x => x.Category == DeviceCategory.EzHome))
                 d.ApplyTargetReleaseVersion(release.ResolvedVersion);
             Log($"Firmware source loaded: {release.SummaryLabel} ({release.Assets.Count} files).");
@@ -171,6 +172,7 @@ public partial class MainWindow : Window
         _allDevices.Clear();
         UpdateCountsAndButtons();
         ScanButton.IsEnabled = false;
+        StopScanButton.Visibility = Visibility.Visible;
         StopScanButton.IsEnabled = true;
         OverallProgressBar.Value = 0;
         OverallStatusText.Text = $"Scanning {hosts.Count} host(s)...";
@@ -216,6 +218,7 @@ public partial class MainWindow : Window
         {
             ScanButton.IsEnabled = true;
             StopScanButton.IsEnabled = false;
+            StopScanButton.Visibility = Visibility.Collapsed;
             UpdateCountsAndButtons();
         }
     }
@@ -282,9 +285,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        int concurrency = 2;
+        int concurrency = 4;
         if (ConcurrencyComboBox.SelectedItem is ComboBoxItem ci && ci.Tag is string cs && int.TryParse(cs, out int parsed))
-            concurrency = Math.Clamp(parsed, 1, 4);
+            concurrency = Math.Clamp(parsed, 1, 8);
 
         var options = new FlashOptions
         {
@@ -313,6 +316,45 @@ public partial class MainWindow : Window
         OverallProgressBar.Value = 0;
 
         Log($"Starting bulk update of {selected.Count} device(s) from {_currentRelease.SummaryLabel} (parallel={options.MaxConcurrency}).");
+
+        // Pre-download all unique firmware files once before fanning out parallel workers
+        var neededFiles = selected
+            .Select(d => d.SelectedTarget.GetAssetFileName())
+            .Where(f => !string.IsNullOrWhiteSpace(f))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (selected.Any(d => d.SelectedTarget.IsEsp8266()) && _currentRelease.Assets.ContainsKey(GitHubFirmwareService.MinimalAssetName))
+            neededFiles.Add(GitHubFirmwareService.MinimalAssetName);
+
+        try
+        {
+            OverallStatusText.Text = "Downloading firmware files...";
+            await _firmwareService.PreDownloadAssetsAsync(_currentRelease, neededFiles, msg => Log(msg), queueCt);
+        }
+        catch (OperationCanceledException)
+        {
+            _isFlashingBatch = false;
+            ScanButton.IsEnabled = true;
+            ChannelComboBox.IsEnabled = true;
+            ConcurrencyComboBox.IsEnabled = true;
+            CancelFlashButton.Visibility = Visibility.Collapsed;
+            OverallStatusText.Text = "Update cancelled before flashing started.";
+            UpdateCountsAndButtons();
+            return;
+        }
+        catch (Exception ex)
+        {
+            _isFlashingBatch = false;
+            ScanButton.IsEnabled = true;
+            ChannelComboBox.IsEnabled = true;
+            ConcurrencyComboBox.IsEnabled = true;
+            CancelFlashButton.Visibility = Visibility.Collapsed;
+            OverallStatusText.Text = $"Firmware download failed: {ex.Message}";
+            Log($"ERROR downloading firmware: {ex.Message}");
+            MessageBox.Show(this, $"Could not download firmware files: {ex.Message}", "Download Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            UpdateCountsAndButtons();
+            return;
+        }
 
         var result = await BulkFlashCoordinator.RunBatchAsync(
             selected,
@@ -556,9 +598,15 @@ public partial class MainWindow : Window
         AppUpdateBanner.Visibility = Visibility.Collapsed;
     }
 
+    private void AdvancedToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        AdvancedPanel.Visibility = AdvancedToggleButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void ToggleLogButton_Click(object sender, RoutedEventArgs e)
     {
         LogPanel.Visibility = ToggleLogButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ToggleLogButton.Content = ToggleLogButton.IsChecked == true ? "Hide Log" : "Show Log";
     }
 
     private void CopyLogButton_Click(object sender, RoutedEventArgs e)

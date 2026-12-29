@@ -27,7 +27,7 @@ public static class BulkFlashCoordinator
             d.FlashFailed = false;
         }
 
-        using var gate = new SemaphoreSlim(Math.Clamp(maxConcurrency, 1, 4));
+        using var gate = new SemaphoreSlim(Math.Clamp(maxConcurrency, 1, 8));
 
         var tasks = devices.Select(async device =>
         {

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
@@ -11,6 +12,8 @@ public sealed class GitHubFirmwareService
     public const string RepoName = "EZHome";
     public const string MinimalAssetName = "EZHome-minimal.bin.gz";
 
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> DownloadLocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, byte> _sessionDownloaded = new(StringComparer.OrdinalIgnoreCase);
     private readonly HttpClient _http;
 
     public GitHubFirmwareService()
@@ -125,6 +128,18 @@ public sealed class GitHubFirmwareService
         return info;
     }
 
+    public async Task PreDownloadAssetsAsync(
+        FirmwareReleaseInfo release,
+        IEnumerable<string> fileNames,
+        Action<string>? onStatus,
+        CancellationToken ct)
+    {
+        foreach (var fileName in fileNames.Where(f => !string.IsNullOrWhiteSpace(f)).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            await EnsureAssetDownloadedAsync(release, fileName, onStatus, ct).ConfigureAwait(false);
+        }
+    }
+
     public async Task<string> EnsureAssetDownloadedAsync(
         FirmwareReleaseInfo release,
         string fileName,
@@ -143,33 +158,50 @@ public sealed class GitHubFirmwareService
 
         Directory.CreateDirectory(release.SourceDirectory);
         var dest = asset.LocalPath;
+        var fileLock = DownloadLocks.GetOrAdd(dest, _ => new SemaphoreSlim(1, 1));
 
-        // Reuse cached file only when exact byte size matches GitHub release metadata
-        // For rolling beta tag, check file size; if size differs re-download. Always re-download if missing.
-        if (File.Exists(dest) && asset.SizeBytes > 0 && new FileInfo(dest).Length == asset.SizeBytes && !release.IsPreRelease)
+        await fileLock.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            onStatus?.Invoke($"Using cached {fileName}");
-            return dest;
-        }
+            bool sizeMatches = File.Exists(dest) && (asset.SizeBytes <= 0 || new FileInfo(dest).Length == asset.SizeBytes);
+            if (sizeMatches && (!release.IsPreRelease || _sessionDownloaded.ContainsKey(dest)))
+            {
+                onStatus?.Invoke($"Using cached {fileName}");
+                return dest;
+            }
 
-        onStatus?.Invoke($"Downloading {fileName} ({asset.SizeBytes / 1024.0:F0} KB)...");
-        var tempPath = dest + ".download";
-        using (var resp = await _http.GetAsync(asset.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            onStatus?.Invoke($"Downloading {fileName} ({asset.SizeBytes / 1024.0:F0} KB)...");
+            // Unique temp filename prevents collisions even with AV scanners or overlapping runs
+            var tempPath = $"{dest}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                using (var resp = await _http.GetAsync(asset.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+                {
+                    resp.EnsureSuccessStatusCode();
+                    await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                    await using var dst = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, useAsync: true);
+                    await src.CopyToAsync(dst, ct).ConfigureAwait(false);
+                }
+
+                if (asset.SizeBytes > 0 && new FileInfo(tempPath).Length != asset.SizeBytes)
+                {
+                    throw new IOException($"Downloaded size mismatch for {fileName}. Please retry.");
+                }
+
+                File.Move(tempPath, dest, overwrite: true);
+                _sessionDownloaded[dest] = 1;
+                onStatus?.Invoke($"Downloaded {fileName}");
+                return dest;
+            }
+            catch
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                throw;
+            }
+        }
+        finally
         {
-            resp.EnsureSuccessStatusCode();
-            await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            await using var dst = File.Create(tempPath);
-            await src.CopyToAsync(dst, ct).ConfigureAwait(false);
+            fileLock.Release();
         }
-
-        if (asset.SizeBytes > 0 && new FileInfo(tempPath).Length != asset.SizeBytes)
-        {
-            File.Delete(tempPath);
-            throw new IOException($"Downloaded size mismatch for {fileName}. Please retry.");
-        }
-
-        File.Move(tempPath, dest, overwrite: true);
-        onStatus?.Invoke($"Downloaded {fileName}");
-        return dest;
     }
 }

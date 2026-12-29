@@ -29,6 +29,15 @@ public static class EzHomeTargetExtensions
         _ => "Skip / None"
     };
 
+    public static string GetShortLabel(this EzHomeTarget target) => target switch
+    {
+        EzHomeTarget.EZPlug => "EZPlug V1",
+        EzHomeTarget.EZPlugPlus => "EZPlug+ V1",
+        EzHomeTarget.EZBulb => "EZBulb V1",
+        EzHomeTarget.EZPlugV2 => "EZPlug V2",
+        _ => "Skip"
+    };
+
     public static bool IsEsp32C3(this EzHomeTarget target) => target == EzHomeTarget.EZPlugV2;
 
     public static bool IsEsp8266(this EzHomeTarget target) =>

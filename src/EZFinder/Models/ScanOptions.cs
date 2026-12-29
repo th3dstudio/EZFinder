@@ -9,12 +9,15 @@ public sealed class ScanOptions
     public int HttpTimeoutMs { get; set; } = 2200;
 }
 
-public sealed record SubnetInterfaceInfo(string Label, string Cidr, string LocalIp);
+public sealed record SubnetInterfaceInfo(string Label, string Cidr, string LocalIp)
+{
+    public override string ToString() => Label;
+}
 
 public sealed class FlashOptions
 {
     public bool ApplyWifiTuning { get; set; } = true;
-    public int MaxConcurrency { get; set; } = 2;
+    public int MaxConcurrency { get; set; } = 4;
     public string WebPassword { get; set; } = string.Empty;
     public string BackupDirectory { get; set; } = string.Empty;
 }

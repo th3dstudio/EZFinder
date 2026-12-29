@@ -42,7 +42,7 @@ public static class SubnetHelper
                     uint mask = prefix == 0 ? 0 : uint.MaxValue << (32 - prefix);
                     var netAddr = FromUInt32(ipVal & mask);
                     var cidr = $"{netAddr}/{prefix}";
-                    var info = new SubnetInterfaceInfo($"{nic.Name} ({cidr})", cidr, unicast.Address.ToString());
+                    var info = new SubnetInterfaceInfo($"{nic.Name} - {cidr}", cidr, unicast.Address.ToString());
 
                     if (hasGateway && !IsVirtualName(nic.Name) && !IsVirtualName(nic.Description))
                         preferred.Add(info);

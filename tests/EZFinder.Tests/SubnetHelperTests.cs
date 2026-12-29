@@ -42,4 +42,13 @@ public sealed class SubnetHelperTests
         Assert.False(ok);
         Assert.Contains("safety cap", err, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void SubnetInterfaceInfo_ToString_ReturnsPlainEnglishLabel()
+    {
+        var info = new SubnetInterfaceInfo("Ethernet - 192.168.1.0/24", "192.168.1.0/24", "192.168.1.50");
+        Assert.Equal("Ethernet - 192.168.1.0/24", info.ToString());
+        Assert.DoesNotContain("{", info.ToString());
+        Assert.DoesNotContain("SubnetInterfaceInfo", info.ToString());
+    }
 }
